@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks'
 import { SCALE } from '../lib/grades'
 import { disablePush, enablePush, isIOS, pushProblem, pushSupported, testPush } from '../lib/push'
 import { addTickets, update, useStore, wipe } from '../lib/store'
+import { forgetSynced } from '../lib/sync'
 import { createDemoTicket } from '../lib/tickets'
 import type { TicketKind } from '../lib/types'
 import { KIND_NAME } from './TicketScreen'
@@ -34,6 +35,7 @@ export function Settings() {
 
   const logout = async () => {
     await disablePush()
+    forgetSynced()
     await wipe()
     location.hash = '#/'
     location.reload()
@@ -113,8 +115,9 @@ export function Settings() {
       <section class="panel mt-4">
         <h2 class="font-display text-xl">Deine Daten</h2>
         <p class="mt-2 text-sm">
-          Login, Noten und Lose liegen nur auf diesem Gerät. Der Server kennt von dir nur die Adresse für Benachrichtigungen und die
-          Nummern deiner Module – keine Noten, keinen Namen.
+          Dein Login bleibt auf diesem Gerät. Damit deine anderen Geräte denselben Stand haben, liegen Lose und Sammlung zusätzlich
+          verschlüsselt auf dem Server – den Schlüssel hat nur, wer deinen CIS-Login kennt. Außerdem kennt der Server die Adresse für
+          Benachrichtigungen und die Nummern deiner Module.
         </p>
         {creds && <p class="mt-2 text-sm opacity-70">Angemeldet als {creds.user}</p>}
         <button type="button" class="btn btn-error btn-outline mt-3 w-full" onClick={() => dialog.current?.showModal()}>
@@ -125,7 +128,10 @@ export function Settings() {
       <dialog ref={dialog} class="modal modal-bottom sm:modal-middle">
         <div class="modal-box">
           <h3 class="font-display text-lg">Wirklich alles löschen?</h3>
-          <p class="py-2 text-sm">Login, Sammlung und ungerubbelte Lose werden von diesem Gerät entfernt.</p>
+          <p class="py-2 text-sm">
+            Login, Sammlung und ungerubbelte Lose werden von diesem Gerät entfernt. Die verschlüsselte Kopie für deine anderen Geräte
+            bleibt; meldest du dich wieder an, ist alles zurück.
+          </p>
           <div class="modal-action">
             <form method="dialog">
               <button class="btn">Abbrechen</button>

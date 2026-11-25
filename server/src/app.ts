@@ -8,6 +8,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import type { Config } from './config.ts'
 import { NakError, fetchGrades } from './nak.ts'
 import type { Push } from './push.ts'
+import { MAX_DATA, VAULT_ID, Vaults } from './vault.ts'
 
 function same(a: string, b: string): boolean {
   const x = Buffer.from(a)
@@ -17,7 +18,7 @@ function same(a: string, b: string): boolean {
 
 const text = (v: unknown, max: number): string | null => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null)
 
-export async function buildApp(config: Config, push: Push): Promise<FastifyInstance> {
+export async function buildApp(config: Config, push: Push, vaults = new Vaults(config.dataDir)): Promise<FastifyInstance> {
   const app = Fastify({
     trustProxy: config.trustProxy,
     bodyLimit: 64 * 1024,
@@ -75,6 +76,43 @@ export async function buildApp(config: Config, push: Push): Promise<FastifyInsta
   app.delete('/api/subscribe', { preHandler: invited }, async (req, reply) => {
     const endpoint = text((req.body as { endpoint?: unknown } | undefined)?.endpoint, 2000)
     if (endpoint) await push.remove(endpoint)
+    return reply.code(204).send()
+  })
+
+  // Geräte-Sync: nur Chiffretext unter einer ID, die das Gerät aus dem Login ableitet
+  const vaultId = (req: FastifyRequest): string | null => {
+    const id = (req.params as { id?: string }).id ?? ''
+    return VAULT_ID.test(id) ? id : null
+  }
+
+  app.get('/api/vault/:id', { preHandler: invited, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const id = vaultId(req)
+    if (!id) return reply.code(400).send({ error: 'input' })
+    const entry = await vaults.get(id)
+    reply.header('cache-control', 'no-store')
+    if (!entry) return reply.code(404).send({ error: 'none' })
+    return { rev: entry.rev, data: entry.data }
+  })
+
+  app.put(
+    '/api/vault/:id',
+    { preHandler: invited, bodyLimit: MAX_DATA + 4096, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const id = vaultId(req)
+      const body = (req.body ?? {}) as { data?: unknown; rev?: unknown }
+      const data = text(body.data, MAX_DATA)
+      const rev = typeof body.rev === 'number' && Number.isInteger(body.rev) && body.rev >= 0 ? body.rev : null
+      if (!id || !data || rev === null || !/^[A-Za-z0-9+/]+=*$/.test(data)) return reply.code(400).send({ error: 'input' })
+      const result = await vaults.put(id, data, rev)
+      if (result.ok) return { rev: result.rev }
+      return reply.code(409).send(result.current ? { rev: result.current.rev, data: result.current.data } : { rev: 0 })
+    },
+  )
+
+  app.delete('/api/vault/:id', { preHandler: invited, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const id = vaultId(req)
+    if (!id) return reply.code(400).send({ error: 'input' })
+    await vaults.remove(id)
     return reply.code(204).send()
   })
 

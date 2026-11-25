@@ -1,15 +1,17 @@
-import { ApiError, fetchGrades } from './api'
+import { ApiError, deleteVault, fetchGrades, getVault, putVault } from './api'
 import { gradeKey, newGrades } from './grades'
 import { refreshSubscription } from './push'
 import { addTickets, getState, update } from './store'
 import { createTicket } from './tickets'
 import type { Creds } from './types'
+import { type VaultKeys, type VaultPayload, deriveVault, mergeKnown, mergeTickets, open, samePayload, seal, ticketIdentity } from './vault'
 
 let running: Promise<number> | null = null
 
 /**
- * Holt die Noten über den Relay und legt für jede neue ein Los an.
- * Beim allerersten Abruf wird jede schon vorhandene Note ein nachgeholtes Los – so ist die Sammlung von Anfang an vollständig.
+ * Abgleich: erst den verschlüsselten Stand der anderen Geräte holen und einmischen, dann die Noten über den
+ * Relay holen und für jede neue ein Los anlegen, zum Schluss den gemeinsamen Stand zurückschreiben.
+ * Beim allerersten Abruf (auf keinem Gerät gibt es schon einen Stand) wird jede vorhandene Note ein nachgeholtes Los.
  */
 export function sync(creds?: Creds): Promise<number> {
   running ??= run(creds).finally(() => {
@@ -19,20 +21,142 @@ export function sync(creds?: Creds): Promise<number> {
 }
 
 async function run(override?: Creds): Promise<number> {
-  const { creds: stored, code, known, modules: oldModules } = getState()
+  const { creds: stored, vault } = getState()
   const creds = override ?? stored
   if (!creds) return 0
+  // Bei einer Anmeldung neu ableiten (anderes Passwort = andere Ablage), sonst die gespeicherten Schlüssel
+  const keys = override || !vault ? await deriveVault(creds) : vault
+
+  // Erst den Stand der anderen Geräte – sonst würde ein neues Gerät alles als nachgeholt anlegen
+  let pulled = false
+  let rev = 0
+  try {
+    // Neues Passwort = neue Ablage: vorher den letzten Stand aus der alten einmischen, damit nichts verloren geht
+    if (vault && vault.id !== keys.id) await vaultOp(() => pull(vault)).catch(() => {})
+    rev = await vaultOp(() => pull(keys))
+    pulled = true
+  } catch {
+    /* offline oder Ablage unlesbar: Noten trotzdem holen, aber nichts zurückschreiben */
+  }
+
+  let fresh = 0
+  let failure: unknown = null
+  try {
+    fresh = await collect(creds, keys, rev)
+  } catch (e) {
+    failure = e
+    if (!override && e instanceof ApiError && e.kind === 'login') update({ loginFailed: true })
+  }
+
+  if (pulled && getState().vault?.id === keys.id) {
+    await vaultOp(() => push(keys)).catch(() => {})
+    if (vault && vault.id !== keys.id) void deleteVault(vault.id, getState().code).catch(() => {})
+  }
+  if (failure) throw failure
+  return fresh
+}
+
+async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<number> {
+  const { code } = getState()
   const { modules } = await fetchGrades(creds, code)
-
+  // Erst jetzt steht fest, dass der Login stimmt – dann gehören auch die Schlüssel dazu
+  const { known, modules: oldModules, vault } = getState()
   const moduleNrs = modules.map((m) => m.module_nr).sort()
-  const modulesChanged = moduleNrs.join() !== oldModules.join()
-
   const first = known === null
   const fresh = newGrades(known ?? [], modules)
-  update({ creds, modules: moduleNrs, known: [...(known ?? []), ...fresh.map(gradeKey)] })
-  addTickets(fresh.map((m) => createTicket(m, { backfill: first })))
-  if (modulesChanged) void refreshSubscription()
+  const tickets = await Promise.all(fresh.map(async (m) => createTicket(m, { ...(await ticketIdentity(keys, gradeKey(m))), backfill: first })))
+
+  update({
+    creds,
+    loginFailed: false,
+    modules: moduleNrs,
+    known: [...(known ?? []), ...fresh.map(gradeKey)],
+    ...(vault?.id !== keys.id ? { vault: keys, vaultRev: rev } : {}),
+  })
+  addTickets(tickets)
+  if (moduleNrs.join() !== oldModules.join()) void refreshSubscription()
   return fresh.length
+}
+
+// ───────── Ablage auf dem Server ─────────
+
+/** Stand, der zuletzt mit dem Server übereinstimmte – dann muss nichts geschrieben werden */
+let synced: { id: string; payload: VaultPayload } | null = null
+let queue: Promise<unknown> = Promise.resolve()
+
+/** Holen und Schreiben nacheinander, damit sich die Revisionen nicht überholen */
+function vaultOp<T>(fn: () => Promise<T>): Promise<T> {
+  const next = queue.then(fn, fn)
+  queue = next.catch(() => {})
+  return next
+}
+
+function localPayload(): VaultPayload | null {
+  const { known, tickets } = getState()
+  if (known === null) return null
+  return { v: 1, known, tickets: tickets.filter((t) => !t.demo) }
+}
+
+function absorb(keys: VaultKeys, remote: VaultPayload, rev: number): void {
+  const { known, tickets, vault } = getState()
+  update({
+    known: mergeKnown(known, remote.known),
+    tickets: mergeTickets(tickets, remote.tickets),
+    // Revision nur merken, wenn die Ablage zu den gespeicherten Schlüsseln gehört
+    ...(vault?.id === keys.id ? { vaultRev: rev } : {}),
+  })
+  synced = { id: keys.id, payload: remote }
+}
+
+/** Holt und mischt ein; gibt die Revision zurück (0 = noch keine Ablage) */
+async function pull(keys: VaultKeys): Promise<number> {
+  const blob = await getVault(keys.id, getState().code)
+  if (!blob) {
+    if (getState().vault?.id === keys.id) update({ vaultRev: 0 })
+    return 0
+  }
+  absorb(keys, await open(keys, blob.data), blob.rev)
+  return blob.rev
+}
+
+async function push(keys: VaultKeys, keepalive = false): Promise<void> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const payload = localPayload()
+    if (!payload) return
+    if (synced?.id === keys.id && samePayload(payload, synced.payload)) return
+    const { code, vaultRev } = getState()
+    const result = await putVault(keys.id, code, await seal(keys, payload), vaultRev, keepalive)
+    if (result.ok) {
+      update({ vaultRev: result.rev })
+      synced = { id: keys.id, payload }
+      return
+    }
+    // Ein anderes Gerät war schneller: dessen Stand einmischen und nochmal
+    if (result.current) absorb(keys, await open(keys, result.current.data), result.current.rev)
+    else update({ vaultRev: 0 })
+  }
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined
+
+/** Nach dem Rubbeln: kurz sammeln, dann hochladen */
+export function schedulePush(delay = 1500): void {
+  clearTimeout(timer)
+  timer = setTimeout(() => void flushPush(), delay)
+}
+
+/** Sofort hochladen, z.B. wenn die App in den Hintergrund geht */
+export function flushPush(keepalive = false): Promise<void> {
+  clearTimeout(timer)
+  const keys = getState().vault
+  if (!keys || running) return Promise.resolve()
+  return vaultOp(() => push(keys, keepalive)).catch(() => {})
+}
+
+/** Beim Abmelden: der Stand im Speicher gehört zur alten Person */
+export function forgetSynced(): void {
+  clearTimeout(timer)
+  synced = null
 }
 
 export function syncErrorKind(e: unknown): ApiError['kind'] {

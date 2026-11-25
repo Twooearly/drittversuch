@@ -3,7 +3,7 @@ import { ApiError, ERROR_TEXT, checkCode } from '../lib/api'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported } from '../lib/push'
 import { addTickets, getState, update } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
-import { createDemoTicket } from '../lib/tickets'
+import { createDemoTicket, stackOrder } from '../lib/tickets'
 
 type Step = 'install' | 'code' | 'login' | 'push' | 'demo'
 
@@ -27,6 +27,8 @@ export function Onboarding() {
   const [error, setError] = useState('')
   const [canInstall, setCanInstall] = useState(!!installPrompt)
   const [count, setCount] = useState(0)
+  // Stand, der von anderen Geräten übernommen wurde
+  const [restored, setRestored] = useState<{ open: number; done: number } | null>(null)
 
   useEffect(() => {
     const on = () => setCanInstall(true)
@@ -57,7 +59,11 @@ export function Onboarding() {
   const submitLogin = (e: Event) => {
     e.preventDefault()
     void run(async () => {
-      setCount(await sync({ user: user.trim(), pass }))
+      const fresh = await sync({ user: user.trim(), pass })
+      const real = getState().tickets.filter((t) => !t.demo)
+      const open = stackOrder(real).length
+      setCount(open)
+      setRestored(real.length > fresh ? { open, done: real.length - open } : null)
       setStep('push')
     })
   }
@@ -130,8 +136,8 @@ export function Onboarding() {
           <form onSubmit={submitLogin}>
             <h2 class="font-display text-xl">CIS-Login</h2>
             <p class="mt-2 text-sm">
-              Dein Login bleibt auf diesem Gerät. Der Naklos-Server reicht ihn nur zum Abruf ans CIS durch und speichert weder Login
-              noch Noten.
+              Dein Login bleibt auf diesem Gerät. Der Naklos-Server reicht ihn nur zum Abruf ans CIS durch. Deine Lose speichert er nur
+              verschlüsselt, damit du sie auf jedem Gerät hast.
             </p>
             <input
               class="input mt-4 w-full"
@@ -167,7 +173,9 @@ export function Onboarding() {
           <>
             <h2 class="font-display text-xl">Angemeldet</h2>
             <p class="mt-2 text-sm">
-              {count === 0
+              {restored
+                ? `Willkommen zurück! Dein Stand von deinen anderen Geräten ist da: ${restored.open === 1 ? 'ein Los' : `${restored.open} Lose`} auf dem Stapel, ${restored.done} in der Sammlung.`
+                : count === 0
                 ? 'Im CIS steht noch keine Note. Für jede neue bekommst du ein Rubbellos.'
                 : count === 1
                   ? 'Für deine bisherige Note liegt ein Los auf deinem Stapel – und für jede neue kommt eins dazu.'

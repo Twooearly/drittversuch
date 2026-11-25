@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { App } from './app'
-import { getState, loadState, update } from './lib/store'
-import { sync } from './lib/sync'
+import { getState, loadState, subscribe, update } from './lib/store'
+import { flushPush, schedulePush, sync } from './lib/sync'
 import { unlockAudio } from './scratch/audio'
 import './style.css'
 
@@ -22,6 +22,18 @@ void loadState().then(() => {
 })
 
 document.addEventListener('visibilitychange', quietSync)
+
+// Rubbel-Fortschritt zu den anderen Geräten: kurz nach jeder Änderung, sofort beim Verlassen der App
+let lastTickets = getState().tickets
+subscribe(() => {
+  const { tickets, ready } = getState()
+  if (!ready || tickets === lastTickets) return
+  lastTickets = tickets
+  schedulePush()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') void flushPush(true)
+})
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   void navigator.serviceWorker.register('/sw.js')

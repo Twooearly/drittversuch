@@ -12,6 +12,51 @@ function when(ts?: number): string {
   return ts ? new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
 }
 
+/** Das CIS lehnt den gespeicherten Login ab: neues Passwort eingeben, Sammlung und Lose bleiben erhalten */
+function ReLogin() {
+  const { creds, loginFailed } = useStore()
+  const [pass, setPass] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  if (!loginFailed || !creds) return null
+
+  const submit = async (e: Event) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await sync({ user: creds.user, pass })
+    } catch (err) {
+      setError(ERROR_TEXT[syncErrorKind(err)])
+    }
+    setBusy(false)
+  }
+
+  return (
+    <form class="panel mb-4" onSubmit={submit}>
+      <p class="font-bold">Das CIS hat dein Passwort abgelehnt.</p>
+      <p class="mt-1 text-sm">Hast du es geändert? Gib das neue ein – deine Lose und deine Sammlung bleiben erhalten.</p>
+      <input
+        class="input mt-3 w-full"
+        type="password"
+        value={pass}
+        onInput={(e) => setPass(e.currentTarget.value)}
+        placeholder={`Neues Passwort für ${creds.user}`}
+        autocomplete="current-password"
+        required
+      />
+      {error && (
+        <p class="mt-3 text-sm font-bold text-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button class="btn btn-primary mt-3 w-full" disabled={busy}>
+        {busy ? <span class="loading loading-spinner loading-sm" /> : 'Neu anmelden'}
+      </button>
+    </form>
+  )
+}
+
 function PushBanner() {
   const { pushEndpoint } = useStore()
   const [state, setState] = useState<'idle' | 'busy' | Exclude<PushResult, 'ok'>>('idle')
@@ -109,6 +154,7 @@ export function Home() {
         <a href="#/einstellungen" class="btn btn-ghost btn-sm px-2 text-white">Einstellungen</a>
       </header>
 
+      <ReLogin />
       <PushBanner />
 
       {open.length > 0 ? (

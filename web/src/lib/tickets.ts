@@ -87,6 +87,8 @@ export function buildPulls(real: string, r: Rng): string[][] {
 export interface TicketOptions {
   kind?: TicketKind
   seed?: number
+  /** Feste ID (Sync: auf allen Geräten gleich); sonst aus Seed und Zeit */
+  id?: string
   demo?: boolean
   backfill?: boolean
   now?: number
@@ -128,7 +130,7 @@ export function createTicket(m: ApiModule, opts: TicketOptions = {}): Ticket {
   const pulls = kind === 'slot' ? buildPulls(numeric ? label : SCALE[0], r) : []
   const serial = `NAK-${String(seed % 1000000).padStart(6, '0')}-${String(r.int(100)).padStart(2, '0')}`
   return {
-    id: `${seed.toString(36)}-${(opts.now ?? Date.now()).toString(36)}`,
+    id: opts.id ?? `${seed.toString(36)}-${(opts.now ?? Date.now()).toString(36)}`,
     key: gradeKey(m),
     moduleNr: m.module_nr,
     title: m.title,

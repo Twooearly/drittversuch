@@ -1,21 +1,28 @@
 import { clear, get, set } from 'idb-keyval'
 import { useEffect, useState } from 'preact/hooks'
 import type { Creds, Settings, Ticket } from './types'
+import type { VaultKeys } from './vault'
 
 export interface State {
   ready: boolean
   code: string
   creds: Creds | null
-  /** null = noch nie abgeglichen (erster Abruf legt keine Lose an) */
+  /** null = noch nie abgeglichen (der erste Abruf macht jede vorhandene Note zum nachgeholten Los) */
   known: string[] | null
   modules: string[]
   tickets: Ticket[]
   settings: Settings
   onboarded: boolean
   pushEndpoint: string | null
+  /** Schlüssel für den Geräte-Sync, abgeleitet aus dem Login */
+  vault: VaultKeys | null
+  /** Zuletzt bekannte Revision der Sync-Ablage auf dem Server */
+  vaultRev: number
+  /** Das CIS hat den gespeicherten Login abgelehnt (z.B. Passwort geändert) */
+  loginFailed: boolean
 }
 
-const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint'] as const
+const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint', 'vault', 'vaultRev', 'loginFailed'] as const
 type PersistedKey = (typeof PERSISTED)[number]
 
 let state: State = {
@@ -28,6 +35,9 @@ let state: State = {
   settings: { sound: true, haptics: true },
   onboarded: false,
   pushEndpoint: null,
+  vault: null,
+  vaultRev: 0,
+  loginFailed: false,
 }
 
 const listeners = new Set<() => void>()
@@ -67,8 +77,16 @@ export function updateTicket(id: string, patch: Partial<Ticket>): void {
   update({ tickets: state.tickets.map((t) => (t.id === id ? { ...t, ...patch } : t)) })
 }
 
+/** Neue Lose vorn einfügen; ein Los für eine Note, die schon eins hat, kommt nicht doppelt */
 export function addTickets(tickets: Ticket[]): void {
-  if (tickets.length) update({ tickets: [...tickets, ...state.tickets] })
+  const have = new Set(state.tickets.filter((t) => !t.demo).map((t) => t.key))
+  const add = tickets.filter((t) => t.demo || !have.has(t.key))
+  if (add.length) update({ tickets: [...add, ...state.tickets] })
+}
+
+export function subscribe(fn: () => void): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
 }
 
 export async function wipe(): Promise<void> {
@@ -77,7 +95,7 @@ export async function wipe(): Promise<void> {
   } catch {
     /* nichts zu löschen */
   }
-  state = { ...state, creds: null, known: null, modules: [], tickets: [], onboarded: false, pushEndpoint: null }
+  state = { ...state, creds: null, known: null, modules: [], tickets: [], onboarded: false, pushEndpoint: null, vault: null, vaultRev: 0, loginFailed: false }
   listeners.forEach((fn) => fn())
 }
 

@@ -171,3 +171,43 @@ test('Fixture-Wechsel über das echte Binary-Interface löst eine Meldung aus', 
   delete process.env.NAK_FAKE_FIXTURE
   assert.deepEqual(announced, ['Rechnernetze'])
 })
+
+test('Sync-Ablage: nur gültige IDs, rev schützt vor Überschreiben, Inhalt bleibt Chiffretext', async () => {
+  const { app, dataDir } = await setup()
+  const headers = { 'x-naklos-code': 'geheim' }
+  const id = 'a'.repeat(64)
+  const url = `/api/vault/${id}`
+
+  assert.equal((await app.inject({ method: 'GET', url })).statusCode, 403)
+  assert.equal((await app.inject({ method: 'GET', url: '/api/vault/zu-kurz', headers })).statusCode, 400)
+  assert.equal((await app.inject({ method: 'GET', url, headers })).statusCode, 404)
+
+  const first = await app.inject({ method: 'PUT', url, headers, payload: { data: 'QUJD', rev: 0 } })
+  assert.equal(first.statusCode, 200)
+  assert.deepEqual(first.json(), { rev: 1 })
+
+  // Ein zweites Gerät mit veraltetem Stand bekommt 409 und den aktuellen Stand zum Zusammenführen
+  const stale = await app.inject({ method: 'PUT', url, headers, payload: { data: 'WFla', rev: 0 } })
+  assert.equal(stale.statusCode, 409)
+  assert.deepEqual(stale.json(), { rev: 1, data: 'QUJD' })
+
+  const second = await app.inject({ method: 'PUT', url, headers, payload: { data: 'WFla', rev: 1 } })
+  assert.deepEqual(second.json(), { rev: 2 })
+  assert.deepEqual((await app.inject({ method: 'GET', url, headers })).json(), { rev: 2, data: 'WFla' })
+
+  // Gleichzeitige Schreiber: genau einer gewinnt
+  const race = await Promise.all([1, 2, 3].map(() => app.inject({ method: 'PUT', url, headers, payload: { data: 'UkFDRQ==', rev: 2 } })))
+  assert.deepEqual(race.map((r) => r.statusCode).sort(), [200, 409, 409])
+
+  assert.equal((await app.inject({ method: 'PUT', url, headers, payload: { data: 'kein base64!', rev: 3 } })).statusCode, 400)
+  assert.equal((await app.inject({ method: 'PUT', url, headers, payload: { data: 'QUJD', rev: -1 } })).statusCode, 400)
+
+  // Pfad-Tricks landen nie im Dateisystem
+  assert.equal((await app.inject({ method: 'GET', url: '/api/vault/..%2F..%2Fvapid', headers })).statusCode, 400)
+
+  // So schickt es der Browser: ohne Body und ohne content-type
+  assert.equal((await app.inject({ method: 'DELETE', url, headers })).statusCode, 204)
+  assert.equal((await app.inject({ method: 'GET', url, headers })).statusCode, 404)
+  assert.deepEqual(await readdir(path.join(dataDir, 'vaults')), [])
+  await app.close()
+})

@@ -20,11 +20,17 @@ Drei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten), **Doppelt gemoppelt** (
 | Datei | Inhalt |
 | --- | --- |
 | `vapid.json` | Schlüssel für Web Push |
+| `vaults/` | Geräte-Sync: je Person eine verschlüsselte Ablage (bekannte Noten, Lose, Fortschritt). Schlüssel und Dateiname leitet die App per PBKDF2 aus dem CIS-Login ab; der Server sieht nur Chiffretext. |
 | `subscriptions.json` | Push-Adresse je Gerät und dessen Modulnummern – keine Noten, keine Namen |
 | `seen.json` | Je Modul des Betreibers ein Hash der Note (zum Erkennen von Änderungen). Weil es nur wenige mögliche Noten gibt, lässt er sich zurückrechnen. |
 | `watch-owner/` | Aktive CIS-Sitzung des Betreibers – damit kommt man ins CIS |
 
 `/data` ist also so vertraulich wie der CIS-Login des Betreibers: nicht in ungeschützte Backups legen.
+
+Zum Geräte-Sync: Wer sich auf einem zweiten Gerät mit demselben CIS-Login anmeldet, bekommt denselben Stand. Lose sind auf
+allen Geräten gleich, weil ihre Anordnung aus Schlüssel und Note abgeleitet wird; Fortschritt kann nur wachsen, deshalb lassen
+sich Stände immer zusammenführen. Das schützt gegen ein Datenleck am Server, nicht gegen einen böswilligen Betreiber: Der
+sieht über den Relay ohnehin Login und Noten. Nach einem Passwortwechsel zieht die Ablage beim nächsten Login um.
 
 Der Login des Betreibers steht in `.env`. Das Passwort gehört in einfache Anführungszeichen (`CIS_PASS='…'`), damit Docker
 Compose Zeichen wie `$` nicht als Variable liest. `VAPID_SUBJECT` muss eine echte Kontaktadresse sein; mit einem Platzhalter

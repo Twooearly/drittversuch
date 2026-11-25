@@ -55,6 +55,52 @@ export function sendTestPush(endpoint: string, code: string): Promise<void> {
   return call('/api/push/test', code, { method: 'POST', body: JSON.stringify({ endpoint }) })
 }
 
+// ───────── Geräte-Sync ─────────
+
+export interface VaultBlob {
+  rev: number
+  data: string
+}
+
+async function vaultFetch(id: string, code: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    // content-type nur mit Inhalt: Fastify lehnt einen leeren JSON-Body ab (z.B. beim DELETE)
+    const headers: Record<string, string> = { 'x-naklos-code': code }
+    if (init.body) headers['content-type'] = 'application/json'
+    return await fetch(`/api/vault/${id}`, { ...init, headers })
+  } catch {
+    throw new ApiError('network')
+  }
+}
+
+function vaultError(res: Response): ApiError {
+  return new ApiError(res.status === 403 ? 'code' : res.status === 429 ? 'rate' : 'network')
+}
+
+/** null = für diese ID liegt noch nichts auf dem Server */
+export async function getVault(id: string, code: string): Promise<VaultBlob | null> {
+  const res = await vaultFetch(id, code)
+  if (res.status === 404) return null
+  if (!res.ok) throw vaultError(res)
+  return (await res.json()) as VaultBlob
+}
+
+/** Schreibt, wenn `rev` aktuell ist; sonst kommt der neuere Stand vom Server zurück (zum Zusammenführen) */
+export async function putVault(id: string, code: string, data: string, rev: number, keepalive = false): Promise<{ ok: true; rev: number } | { ok: false; current: VaultBlob | null }> {
+  const res = await vaultFetch(id, code, { method: 'PUT', body: JSON.stringify({ data, rev }), keepalive: keepalive && data.length < 60_000 })
+  if (res.status === 409) {
+    const current = (await res.json()) as Partial<VaultBlob>
+    return { ok: false, current: current.data ? (current as VaultBlob) : null }
+  }
+  if (!res.ok) throw vaultError(res)
+  return { ok: true, rev: ((await res.json()) as { rev: number }).rev }
+}
+
+export async function deleteVault(id: string, code: string): Promise<void> {
+  const res = await vaultFetch(id, code, { method: 'DELETE' })
+  if (!res.ok && res.status !== 404) throw vaultError(res)
+}
+
 export function deleteSubscription(endpoint: string, code: string): Promise<void> {
   return call('/api/subscribe', code, { method: 'DELETE', body: JSON.stringify({ endpoint }) })
 }
