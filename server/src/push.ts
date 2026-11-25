@@ -16,6 +16,11 @@ export interface PushPayload {
   title: string
 }
 
+/** Selbsttest aus den Einstellungen: zeigt nur „funktioniert“, löst keinen Abgleich aus */
+export interface TestPayload {
+  type: 'test'
+}
+
 type Sender = (sub: Subscription, payload: string) => Promise<unknown>
 
 export class Push {
@@ -59,6 +64,21 @@ export class Push {
     const before = this.subs.length
     this.subs = this.subs.filter((s) => s.endpoint !== endpoint)
     if (this.subs.length !== before) await writeJson(this.file, this.subs)
+  }
+
+  /** Test-Benachrichtigung an genau ein Gerät. Unbekannte oder abgelaufene Adressen melden sich als 'unknown'. */
+  async test(endpoint: string): Promise<'sent' | 'unknown' | 'failed'> {
+    const sub = this.subs.find((s) => s.endpoint === endpoint)
+    if (!sub) return 'unknown'
+    try {
+      await this.send(sub, JSON.stringify({ type: 'test' } satisfies TestPayload))
+      return 'sent'
+    } catch (e) {
+      const status = (e as { statusCode?: number }).statusCode
+      if (status !== 404 && status !== 410) return 'failed'
+      await this.remove(endpoint)
+      return 'unknown'
+    }
   }
 
   /** Schickt an alle Geräte, die dieses Modul belegen. Gibt die Zahl der Zustellungen zurück. */

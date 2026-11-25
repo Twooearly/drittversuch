@@ -1,4 +1,4 @@
-import { deleteSubscription, getConfig, saveSubscription } from './api'
+import { deleteSubscription, getConfig, saveSubscription, sendTestPush } from './api'
 import { getState, update } from './store'
 
 export function pushSupported(): boolean {
@@ -77,6 +77,20 @@ export async function refreshSubscription(): Promise<void> {
     if (sub.endpoint !== getState().pushEndpoint) update({ pushEndpoint: sub.endpoint })
   } catch {
     /* beim nächsten Start erneut */
+  }
+}
+
+/** Schickt über den Server eine Test-Benachrichtigung an dieses Gerät – prüft die ganze Kette bis zur Anzeige */
+export async function testPush(): Promise<boolean> {
+  // Vorher neu anmelden: falls der Server die Adresse nicht (mehr) kennt
+  await refreshSubscription()
+  const { pushEndpoint, code } = getState()
+  if (!pushEndpoint) return false
+  try {
+    await sendTestPush(pushEndpoint, code)
+    return true
+  } catch {
+    return false
   }
 }
 

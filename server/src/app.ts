@@ -78,6 +78,15 @@ export async function buildApp(config: Config, push: Push): Promise<FastifyInsta
     return reply.code(204).send()
   })
 
+  // Selbsttest aus den Einstellungen: nur an das eigene Gerät
+  app.post('/api/push/test', { preHandler: invited, config: { rateLimit: { max: 3, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const endpoint = text((req.body as { endpoint?: unknown } | undefined)?.endpoint, 2000)
+    if (!endpoint) return reply.code(400).send({ error: 'input' })
+    const result = await push.test(endpoint)
+    if (result === 'sent') return reply.code(204).send()
+    return reply.code(result === 'unknown' ? 404 : 502).send({ error: result })
+  })
+
   // Zum Ausprobieren: Benachrichtigung an alle Geräte (nur mit ADMIN_TOKEN)
   app.post('/api/admin/test-push', async (req, reply) => {
     const token = String(req.headers.authorization ?? '').replace(/^Bearer /, '')

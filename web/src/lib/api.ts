@@ -51,6 +51,10 @@ export function saveSubscription(sub: PushSubscriptionJSON, modules: string[], c
   return call('/api/subscribe', code, { method: 'POST', body: JSON.stringify({ subscription: sub, modules }) })
 }
 
+export function sendTestPush(endpoint: string, code: string): Promise<void> {
+  return call('/api/push/test', code, { method: 'POST', body: JSON.stringify({ endpoint }) })
+}
+
 export function deleteSubscription(endpoint: string, code: string): Promise<void> {
   return call('/api/subscribe', code, { method: 'DELETE', body: JSON.stringify({ endpoint }) })
 }

@@ -11,6 +11,7 @@ sw.addEventListener('install', () => void sw.skipWaiting())
 sw.addEventListener('activate', (e) => e.waitUntil(sw.clients.claim()))
 
 interface PushData {
+  type?: string
   module_nr?: string
   title?: string
 }
@@ -21,6 +22,18 @@ sw.addEventListener('push', (event) => {
     data = event.data?.json() ?? {}
   } catch {
     /* leere Nachricht: allgemeiner Hinweis */
+  }
+  if (data.type === 'test') {
+    event.waitUntil(
+      sw.registration.showNotification('Naklos-Test 🔔', {
+        body: 'Benachrichtigungen funktionieren. So meldet sich Naklos bei einer neuen Note.',
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-64x64.png',
+        tag: 'naklos-test',
+        data: { hash: '#/einstellungen' },
+      }),
+    )
+    return
   }
   const hash = data.module_nr ? `#/modul/${encodeURIComponent(data.module_nr)}` : '#/'
   event.waitUntil(

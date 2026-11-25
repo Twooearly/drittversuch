@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks'
 import { SCALE } from '../lib/grades'
-import { disablePush, enablePush, pushProblem, pushSupported } from '../lib/push'
+import { disablePush, enablePush, isIOS, pushProblem, pushSupported, testPush } from '../lib/push'
 import { addTickets, update, useStore, wipe } from '../lib/store'
 import { createDemoTicket } from '../lib/tickets'
 import type { TicketKind } from '../lib/types'
@@ -11,6 +11,7 @@ export function Settings() {
   const [kind, setKind] = useState<TicketKind | ''>('')
   const [grade, setGrade] = useState('')
   const [pushNote, setPushNote] = useState('')
+  const [test, setTest] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle')
   const dialog = useRef<HTMLDialogElement>(null)
 
   const togglePush = async () => {
@@ -18,6 +19,11 @@ export function Settings() {
     if (pushEndpoint) return disablePush()
     const result = await enablePush()
     if (result !== 'ok') setPushNote(pushProblem(result))
+  }
+
+  const runTest = async () => {
+    setTest('busy')
+    setTest((await testPush()) ? 'sent' : 'error')
   }
 
   const demo = () => {
@@ -59,6 +65,24 @@ export function Settings() {
           </span>
           <input type="checkbox" class="toggle toggle-primary" checked={!!pushEndpoint} disabled={!pushSupported()} onChange={togglePush} />
         </label>
+        {pushEndpoint && (
+          <div class="mt-3">
+            <button type="button" class="btn btn-outline btn-sm w-full" disabled={test === 'busy'} onClick={runTest}>
+              {test === 'busy' ? <span class="loading loading-spinner loading-xs" /> : 'Test-Benachrichtigung schicken'}
+            </button>
+            {test === 'sent' && (
+              <p class="mt-2 text-xs" aria-live="polite">
+                Ist unterwegs und sollte in ein paar Sekunden da sein. Nichts gekommen? Dann sind Mitteilungen für {isIOS() ? 'Naklos' : 'diesen Browser'} im
+                System ausgeschaltet: {systemHint()}
+              </p>
+            )}
+            {test === 'error' && (
+              <p class="mt-2 text-xs font-bold text-error" aria-live="polite">
+                Das hat nicht geklappt. Schalte Benachrichtigungen aus und wieder ein.
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       <section class="panel mt-4">
@@ -117,4 +141,14 @@ export function Settings() {
       </dialog>
     </div>
   )
+}
+
+/** Wo man die Mitteilungen des Systems findet – eine Website kann eine Sperre dort nicht erkennen */
+function systemHint(): string {
+  const ua = navigator.userAgent
+  if (isIOS()) return 'Einstellungen → Mitteilungen → Naklos.'
+  if (/Android/.test(ua)) return 'Einstellungen → Apps → dein Browser → Benachrichtigungen.'
+  if (/Mac/.test(ua)) return 'Systemeinstellungen → Mitteilungen → dein Browser, und kein Fokus-Modus an.'
+  if (/Windows/.test(ua)) return 'Einstellungen → System → Benachrichtigungen → dein Browser.'
+  return 'Schau in den Benachrichtigungs-Einstellungen deines Systems nach.'
 }

@@ -79,6 +79,16 @@ test('Push: nur Geräte mit dem Modul, abgelaufene Adressen fliegen raus', async
   await app.inject({ method: 'DELETE', url: '/api/subscribe', headers, payload: { endpoint: sub('b').endpoint } })
   assert.equal(push.count, 1)
 
+  // Selbsttest: nur an das eigene Gerät, unbekannte Adressen bekommen 404
+  sent.length = 0
+  const self = await app.inject({ method: 'POST', url: '/api/push/test', headers, payload: { endpoint: sub('a').endpoint } })
+  assert.equal(self.statusCode, 204)
+  assert.deepEqual(sent.map((s) => [s.sub.endpoint, s.payload]), [['https://push.example/a', { type: 'test' }]])
+  const unknown = await app.inject({ method: 'POST', url: '/api/push/test', headers, payload: { endpoint: 'https://push.example/x' } })
+  assert.equal(unknown.statusCode, 404)
+  const noCode = await app.inject({ method: 'POST', url: '/api/push/test', payload: { endpoint: sub('a').endpoint } })
+  assert.equal(noCode.statusCode, 403)
+
   const admin = await app.inject({ method: 'POST', url: '/api/admin/test-push', headers: { authorization: 'Bearer admin' }, payload: {} })
   assert.equal((admin.json() as { sent: number }).sent, 1)
   const noAdmin = await app.inject({ method: 'POST', url: '/api/admin/test-push', payload: {} })
