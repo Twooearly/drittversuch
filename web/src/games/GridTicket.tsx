@@ -27,6 +27,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
   const [hot, setHot] = useState<string | null>(null)
   const [winning, setWinning] = useState(false)
   const [hint, setHint] = useState('')
+  const [foil, setFoil] = useState(false)
 
   useEffect(() => {
     const el = panel.current!
@@ -96,6 +97,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
         },
       })
       if (won.current) surface.revealAll()
+      setFoil(true)
     }
 
     build()
@@ -127,7 +129,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
     <div>
       <div
         ref={panel}
-        class={`scratch-panel ${winning ? 'is-won' : ''}`}
+        class={`scratch-panel ${foil ? 'has-foil' : ''} ${winning ? 'is-won' : ''}`}
         style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, aspectRatio: `${cols} / ${rows}` }}
       >
         {ticket.cells.map((label, i) => (

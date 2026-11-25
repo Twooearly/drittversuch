@@ -236,6 +236,11 @@ select {
 .scratch-cell.is-dim {
   opacity: 0.3;
 }
+/* Bis die Folie gezeichnet ist, bleiben die Noten unsichtbar (sonst blitzen sie beim Öffnen kurz auf).
+   visibility statt display: die Zahlen müssen für die Folie trotzdem vermessen werden können. */
+.scratch-panel:not(.has-foil) .scratch-cell span {
+  visibility: hidden;
+}
 .scratch-foil {
   position: absolute;
   inset: 0;
