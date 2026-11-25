@@ -81,5 +81,10 @@ Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
 
 ## Noch offen
 
+**Vor dem Livegang entfernen** (nur zum Testen da):
+
+- Probe-Los (Startseite, Onboarding-Schritt „Probe-Los rubbeln“, `createDemoTicket`)
+- Manuelles Los in den Einstellungen (Abschnitt „Probe-Los“ mit freier Los-Art und Note)
+
 - Benachrichtigungen kommen nur für Module, die der Betreiber selbst belegt. Andere Wahlmodule erscheinen beim Öffnen
   der App. Weitere Watcher-Accounts sind in `server/src/config.ts` vorbereitet.
