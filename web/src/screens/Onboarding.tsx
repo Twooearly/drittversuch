@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { ApiError, ERROR_TEXT, checkCode } from '../lib/api'
+import { LOGIN_EXAMPLE, isValidLogin, normalizeLogin } from '../lib/login'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported } from '../lib/push'
 import { addTickets, getState, update } from '../lib/store'
 import { END_NOTICE, type EndReason, sync, syncErrorKind, takeCancelledDeletion } from '../lib/sync'
@@ -15,6 +16,32 @@ addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault()
   installPrompt = e as InstallPrompt
 })
+
+/** Code zum Mitnehmen: die installierte App hat ihren eigenen Speicher und kennt ihn noch nicht */
+function CopyCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // Ohne Zwischenablage: Code markieren, dann geht Kopieren von Hand
+      const el = document.getElementById('invite-code')
+      if (el) getSelection()?.selectAllChildren(el)
+    }
+  }
+  return (
+    <div class="mt-2 flex items-center gap-2">
+      <code id="invite-code" class="flex-1 rounded-lg border-2 border-base-300 bg-base-200 px-3 py-2 font-mono text-base font-bold select-all">
+        {code}
+      </code>
+      <button type="button" class="btn btn-primary btn-sm min-w-24" onClick={copy}>
+        {copied ? 'Kopiert ✓' : 'Kopieren'}
+      </button>
+    </div>
+  )
+}
 
 const ENDED_TEXT: Record<EndReason, string> = {
   requested: 'Löschung beantragt. In 30 Tagen werden deine Daten vom Server gelöscht. Meldest du dich vorher wieder an, wird die Löschung abgebrochen.',
@@ -75,8 +102,14 @@ export function Onboarding() {
 
   const submitLogin = (e: Event) => {
     e.preventDefault()
+    const login = normalizeLogin(user)
+    setUser(login)
+    if (!isValidLogin(login)) {
+      setError(`Dein CIS-Login ist deine Hochschul-Mail, z. B. ${LOGIN_EXAMPLE}.`)
+      return
+    }
     void run(async () => {
-      const fresh = await sync({ user: user.trim(), pass })
+      const fresh = await sync({ user: login, pass })
       setCancelled(takeCancelledDeletion())
       const real = getState().tickets.filter((t) => !t.demo)
       const open = stackOrder(real).length
@@ -122,9 +155,10 @@ export function Onboarding() {
               <li>Naklos vom Home-Bildschirm öffnen</li>
             </ol>
             {code && (
-              <p class="mt-3 text-sm">
-                Dein Einladungscode für gleich: <strong class="font-mono">{code}</strong>
-              </p>
+              <>
+                <p class="mt-3 text-sm">Dein Einladungscode für gleich:</p>
+                <CopyCode code={code} />
+              </>
             )}
             <button type="button" class="btn btn-ghost btn-sm mt-4 w-full" onClick={() => setStep(code ? 'login' : 'code')}>
               Ohne Benachrichtigungen im Browser weitermachen
@@ -167,8 +201,13 @@ export function Onboarding() {
               class="input mt-4 w-full"
               value={user}
               onInput={(e) => setUser(e.currentTarget.value)}
-              placeholder="Benutzername"
+              placeholder={LOGIN_EXAMPLE}
+              aria-label="CIS-Login"
+              type="text"
+              inputMode="email"
               autocapitalize="off"
+              autocorrect="off"
+              spellcheck={false}
               autocomplete="username"
               required
             />

@@ -83,7 +83,7 @@ NAK_BIN=$PWD/server/dev/fake-nak.mjs ADMIN_TOKEN=admin npm run dev:server
 npm run dev               # Frontend mit Hot Reload, leitet /api an den Server weiter
 ```
 
-Einladungscode in der Entwicklung: `dev`. Login beliebig; das Passwort `falsch` simuliert einen abgelehnten Login,
+Einladungscode in der Entwicklung: `dev`. Login im echten Format (`12345@nordakademie.de`, die Nummer allein reicht auch), Nummer beliebig; das Passwort `falsch` simuliert einen abgelehnten Login,
 `kaputt` ein nicht erreichbares CIS. Wer in `fixture.json` bei einem Modul eine Note einträgt, bekommt beim nächsten
 Abgleich ein Los. Benachrichtigungen und Offline-Betrieb gibt es nur im gebauten Stand (`npm run build`, dann
 `npm start`).
