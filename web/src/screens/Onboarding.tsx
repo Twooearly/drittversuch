@@ -26,6 +26,7 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [canInstall, setCanInstall] = useState(!!installPrompt)
+  const [count, setCount] = useState(0)
 
   useEffect(() => {
     const on = () => setCanInstall(true)
@@ -56,9 +57,14 @@ export function Onboarding() {
   const submitLogin = (e: Event) => {
     e.preventDefault()
     void run(async () => {
-      await sync({ user: user.trim(), pass })
+      setCount(await sync({ user: user.trim(), pass }))
       setStep('push')
     })
+  }
+
+  const toStack = () => {
+    update({ onboarded: true })
+    location.hash = '#/'
   }
 
   const finish = () => {
@@ -161,7 +167,11 @@ export function Onboarding() {
           <>
             <h2 class="font-display text-xl">Angemeldet</h2>
             <p class="mt-2 text-sm">
-              Deine bisherigen Noten kennst du schon – Lose gibt es ab jetzt für jede <strong>neue</strong> Note.
+              {count === 0
+                ? 'Im CIS steht noch keine Note. Für jede neue bekommst du ein Rubbellos.'
+                : count === 1
+                  ? 'Für deine bisherige Note liegt ein Los auf deinem Stapel – und für jede neue kommt eins dazu.'
+                  : `Für deine ${count} bisherigen Noten liegen ${count} Lose auf deinem Stapel – und für jede neue kommt eins dazu.`}
             </p>
             {canInstall && !isStandalone() && (
               <button
@@ -207,10 +217,25 @@ export function Onboarding() {
         {step === 'demo' && (
           <>
             <h2 class="font-display text-xl">Alles bereit</h2>
-            <p class="mt-2 text-sm">Zum Warmwerden gibt es ein Probe-Los mit erfundener Note.</p>
-            <button type="button" class="btn btn-primary btn-lg mt-4 w-full" onClick={finish}>
-              Probe-Los rubbeln
-            </button>
+            {count > 0 ? (
+              <>
+                <p class="mt-2 text-sm">{count === 1 ? 'Dein Los wartet.' : `${count} Lose warten.`} Viel Glück beim Rubbeln!</p>
+                <button type="button" class="btn btn-primary btn-lg mt-4 w-full" onClick={toStack}>
+                  Zum Stapel
+                </button>
+                {/* Probe-Los: vor dem Livegang entfernen */}
+                <button type="button" class="btn btn-ghost btn-sm mt-2 w-full" onClick={finish}>
+                  Erst ein Probe-Los
+                </button>
+              </>
+            ) : (
+              <>
+                <p class="mt-2 text-sm">Zum Warmwerden gibt es ein Probe-Los mit erfundener Note.</p>
+                <button type="button" class="btn btn-primary btn-lg mt-4 w-full" onClick={finish}>
+                  Probe-Los rubbeln
+                </button>
+              </>
+            )}
           </>
         )}
       </div>

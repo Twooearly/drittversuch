@@ -37,6 +37,10 @@ export interface Ticket {
   done: boolean
   createdAt: number
   doneAt?: number
+  /** Eintragsdatum im CIS (ms), sofern bekannt */
+  gradedAt?: number
+  /** Nachgeholt: die Note stand schon beim ersten Login im CIS */
+  backfill?: boolean
   demo?: boolean
 }
 

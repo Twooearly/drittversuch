@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SCALE, gradeKey, labelOf, newGrades, normalizeGrade, tierOf } from './grades'
 import { rng } from './rng'
-import { buildGrid3, buildPair, buildPulls, createDemoTicket, createTicket } from './tickets'
+import { buildGrid3, buildPair, buildPulls, createDemoTicket, createTicket, parseEntryDate, stackOrder } from './tickets'
 import type { ApiModule } from './types'
 
 const count = (xs: string[], x: string) => xs.filter((c) => c === x).length
@@ -143,5 +143,26 @@ describe('Noten', () => {
     expect(tierOf(5.0, 'nicht bestanden')).toBe('niete')
     expect(tierOf(null, 'bestanden')).toBe('win')
     expect(tierOf(null, 'nicht bestanden')).toBe('niete')
+  })
+})
+
+describe('Stapel', () => {
+  it('liest das Eintragsdatum aus dem CIS', () => {
+    expect(new Date(parseEntryDate('24.06.2025')!).toDateString()).toBe(new Date(2025, 5, 24).toDateString())
+    expect(parseEntryDate('')).toBeUndefined()
+    expect(parseEntryDate('2025-06-24')).toBeUndefined()
+  })
+
+  it('legt Angefangenes oben, dann neue Noten (neueste zuerst), dann Nachgeholtes (älteste zuerst)', () => {
+    const t = (nr: string, opts: { backfill?: boolean; now?: number; date?: string } = {}) =>
+      createTicket(mod({ module_nr: nr, entry_date: opts.date }), { kind: 'grid3', seed: 1, backfill: opts.backfill, now: opts.now ?? 0 })
+    const oldB = t('B-alt', { backfill: true, date: '01.03.2024' })
+    const newB = t('B-neu', { backfill: true, date: '15.09.2025' })
+    const fresh1 = t('N1', { now: 100 })
+    const fresh2 = t('N2', { now: 200 })
+    const started = { ...t('B-mitte', { backfill: true, date: '01.01.2025' }), revealed: [true, ...Array(8).fill(false)] }
+    const finished = { ...t('fertig', { now: 300 }), done: true }
+    const order = stackOrder([newB, fresh1, finished, oldB, started, fresh2]).map((x) => x.moduleNr)
+    expect(order).toEqual(['B-mitte', 'N2', 'N1', 'B-alt', 'B-neu'])
   })
 })

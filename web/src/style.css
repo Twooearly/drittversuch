@@ -175,6 +175,31 @@ select {
   transform: scale(0.97);
   animation: none;
 }
+/* Stapel: die nächsten Lose lugen versetzt hinter dem obersten hervor */
+.pile {
+  position: relative;
+  padding-bottom: calc(var(--behind, 0) * 0.7rem);
+}
+.pile-top {
+  position: relative;
+  z-index: 2;
+}
+.ticket-mini.pile-back {
+  position: absolute;
+  inset: 0 0 calc(var(--behind, 0) * 0.7rem);
+  animation: none;
+  pointer-events: none;
+}
+.pile-back-1 {
+  z-index: 1;
+  transform: translateY(0.7rem) rotate(2.2deg) scale(0.97);
+  filter: brightness(0.92);
+}
+.pile-back-2 {
+  z-index: 0;
+  transform: translateY(1.4rem) rotate(-2.6deg) scale(0.94);
+  filter: brightness(0.84);
+}
 .ticket-mini-cta {
   display: inline-block;
   margin-top: 0.75rem;

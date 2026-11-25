@@ -1,5 +1,5 @@
 import { ApiError, fetchGrades } from './api'
-import { gradeKey, hasGrade, newGrades } from './grades'
+import { gradeKey, newGrades } from './grades'
 import { refreshSubscription } from './push'
 import { addTickets, getState, update } from './store'
 import { createTicket } from './tickets'
@@ -9,7 +9,7 @@ let running: Promise<number> | null = null
 
 /**
  * Holt die Noten über den Relay und legt für jede neue ein Los an.
- * Der allererste Abruf legt nur die Ausgangslage fest: was schon da ist, wird kein Los.
+ * Beim allerersten Abruf wird jede schon vorhandene Note ein nachgeholtes Los – so ist die Sammlung von Anfang an vollständig.
  */
 export function sync(creds?: Creds): Promise<number> {
   running ??= run(creds).finally(() => {
@@ -27,14 +27,10 @@ async function run(override?: Creds): Promise<number> {
   const moduleNrs = modules.map((m) => m.module_nr).sort()
   const modulesChanged = moduleNrs.join() !== oldModules.join()
 
-  if (known === null) {
-    update({ creds, modules: moduleNrs, known: modules.filter(hasGrade).map(gradeKey) })
-    return 0
-  }
-
-  const fresh = newGrades(known, modules)
-  update({ creds, modules: moduleNrs, known: [...known, ...fresh.map(gradeKey)] })
-  addTickets(fresh.map((m) => createTicket(m)))
+  const first = known === null
+  const fresh = newGrades(known ?? [], modules)
+  update({ creds, modules: moduleNrs, known: [...(known ?? []), ...fresh.map(gradeKey)] })
+  addTickets(fresh.map((m) => createTicket(m, { backfill: first })))
   if (modulesChanged) void refreshSubscription()
   return fresh.length
 }

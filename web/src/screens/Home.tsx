@@ -4,7 +4,7 @@ import { tierOf } from '../lib/grades'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported, type PushResult } from '../lib/push'
 import { addTickets, useStore } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
-import { createDemoTicket } from '../lib/tickets'
+import { createDemoTicket, stackOrder } from '../lib/tickets'
 import type { Ticket } from '../lib/types'
 import { KIND_NAME } from './TicketScreen'
 
@@ -49,19 +49,31 @@ function PushBanner() {
   )
 }
 
-function NewTicket({ ticket, index }: { ticket: Ticket; index: number }) {
-  const started = ticket.revealed.some(Boolean) || ticket.pullsDone > 0
+function badgeOf(ticket: Ticket): string {
+  if (ticket.revealed.some(Boolean) || ticket.pullsDone > 0) return 'ANGERUBBELT'
+  return ticket.backfill ? 'NACHGEHOLT' : 'NEU'
+}
+
+/** Ungerubbelte Lose als Stapel: oben das nächste, dahinter lugen die folgenden hervor */
+function Stack({ tickets }: { tickets: Ticket[] }) {
+  const [top, ...rest] = tickets
+  const behind = rest.slice(0, 2)
   return (
-    <a href={`#/los/${ticket.id}`} class={`ticket-mini ticket-${ticket.kind}`} style={{ animationDelay: `${index * 0.35}s` }}>
-      <span class="badge badge-secondary absolute -top-2 -right-2 font-bold shadow">{started ? 'ANGERUBBELT' : 'NEU'}</span>
-      <p class="font-display text-lg leading-none">{KIND_NAME[ticket.kind]}</p>
-      <p class="mt-2 font-bold leading-tight">{ticket.title}</p>
-      <p class="mt-1 text-xs opacity-80">
-        {ticket.moduleNr}
-        {ticket.demo ? ' · Probe-Los' : ''}
-      </p>
-      <span class="ticket-mini-cta">Jetzt rubbeln ›</span>
-    </a>
+    <div class="pile" style={{ '--behind': behind.length }}>
+      {behind
+        .map((t, i) => <div key={t.id} class={`ticket-mini ticket-${t.kind} pile-back pile-back-${i + 1}`} aria-hidden="true" />)
+        .reverse()}
+      <a href={`#/los/${top.id}`} class={`ticket-mini ticket-${top.kind} pile-top`}>
+        <span class="badge badge-secondary absolute -top-2 -right-2 font-bold shadow">{badgeOf(top)}</span>
+        <p class="font-display text-lg leading-none">{KIND_NAME[top.kind]}</p>
+        <p class="mt-2 font-bold leading-tight">{top.title}</p>
+        <p class="mt-1 text-xs opacity-80">
+          {top.moduleNr}
+          {top.demo ? ' · Probe-Los' : top.backfill && top.gradedAt ? ` · eingetragen am ${when(top.gradedAt)}` : ''}
+        </p>
+        <span class="ticket-mini-cta">Jetzt rubbeln ›</span>
+      </a>
+    </div>
   )
 }
 
@@ -69,7 +81,7 @@ export function Home() {
   const { tickets, creds } = useStore()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
-  const open = tickets.filter((t) => !t.done)
+  const open = stackOrder(tickets)
   const done = tickets.filter((t) => t.done && !t.demo).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0))
 
   const check = async () => {
@@ -102,12 +114,10 @@ export function Home() {
       {open.length > 0 ? (
         <section>
           <h2 class="section-title">
-            {open.length === 1 ? 'Ein Los wartet auf dich' : `${open.length} Lose warten auf dich`}
+            {open.length === 1 ? 'Ein Los wartet auf dich' : `${open.length} Lose auf deinem Stapel`}
           </h2>
-          <div class="grid gap-5 pt-2">
-            {open.map((t, i) => (
-              <NewTicket key={t.id} ticket={t} index={i} />
-            ))}
+          <div class="pt-2">
+            <Stack tickets={open} />
           </div>
         </section>
       ) : (
