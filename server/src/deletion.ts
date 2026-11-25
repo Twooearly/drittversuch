@@ -1,6 +1,4 @@
-import { randomBytes } from 'node:crypto'
 import path from 'node:path'
-import type { Push } from './push.ts'
 import { readJson, writeJson } from './store.ts'
 import type { Vaults } from './vault.ts'
 
@@ -8,15 +6,12 @@ export const DELETION_DAYS = 30
 const DAY = 24 * 60 * 60 * 1000
 
 /**
- * Löschanträge: nach DELETION_DAYS verschwindet alles, was der Server von einer Person hat –
- * die verschlüsselte Ablage und die Push-Adresse des Geräts, das den Antrag gestellt hat.
- * Bis dahin lässt sich der Antrag zurücknehmen.
+ * Löschanträge. Ein Antrag meldet sofort alle Geräte ab (sie bekommen für die Ablage 410 und räumen lokal auf);
+ * gelöscht wird die verschlüsselte Ablage nach DELETION_DAYS. Meldet sich die Person vorher wieder an,
+ * ist der Antrag abgebrochen und alles wieder da.
  */
 export interface DeletionRequest {
-  /** Zum Zurücknehmen; liegt nur auf dem Gerät, das den Antrag gestellt hat */
-  token: string
-  vaultId: string | null
-  endpoint: string | null
+  vaultId: string
   requestedAt: string
   dueAt: string
 }
@@ -24,29 +19,32 @@ export interface DeletionRequest {
 interface DeletionState {
   pending: DeletionRequest[]
   /**
-   * Ablage-IDs (nicht rückrechenbare Hashes), deren Inhalt gelöscht wurde. Geräte, die noch angemeldet sind,
-   * erfahren daran, dass sie sich abmelden und lokal aufräumen sollen.
+   * Ablage-IDs (nicht rückrechenbare Hashes), deren Inhalt gelöscht wurde. Geräte, die die ganze Zeit offline waren,
+   * erfahren daran, dass sie sich abmelden sollen.
    */
   tombstones: string[]
 }
 
-/** Wird nach einem Antrag aufgerufen, z.B. für die Bestätigungsmail. Bekommt nur Fälligkeitsdatum und Token. */
-export type DeletionNotifier = (request: Pick<DeletionRequest, 'token' | 'dueAt'>) => Promise<void>
+/**
+ * Haken für die geplanten Mails (Bestätigung beim Antrag, „Willkommen zurück“ beim Abbruch).
+ * Noch ohne Empfänger: dafür müsste der CIS-Login mit dem Antrag hinterlegt werden, siehe README.
+ */
+export interface DeletionEvents {
+  requested?: (request: DeletionRequest) => Promise<void>
+  cancelled?: (request: DeletionRequest) => Promise<void>
+}
 
 export class Deletions {
   private file: string
   private state: DeletionState = { pending: [], tombstones: [] }
   private queue: Promise<unknown> = Promise.resolve()
-
   private vaults: Vaults
-  private push: Push
-  private notify: DeletionNotifier
+  private events: DeletionEvents
 
-  constructor(dataDir: string, vaults: Vaults, push: Push, notify: DeletionNotifier = async () => {}) {
+  constructor(dataDir: string, vaults: Vaults, events: DeletionEvents = {}) {
     this.file = path.join(dataDir, 'deletions.json')
     this.vaults = vaults
-    this.push = push
-    this.notify = notify
+    this.events = events
   }
 
   async init(): Promise<void> {
@@ -63,37 +61,36 @@ export class Deletions {
     return writeJson(this.file, this.state)
   }
 
-  request(vaultId: string | null, endpoint: string | null, now = Date.now()): Promise<DeletionRequest> {
+  request(vaultId: string, now = Date.now()): Promise<DeletionRequest> {
     return this.serial(async () => {
-      // Ein neuer Antrag für dieselbe Ablage ersetzt den alten
-      this.state.pending = this.state.pending.filter((r) => !(vaultId && r.vaultId === vaultId))
       const request: DeletionRequest = {
-        token: randomBytes(16).toString('hex'),
         vaultId,
-        endpoint,
         requestedAt: new Date(now).toISOString(),
         dueAt: new Date(now + DELETION_DAYS * DAY).toISOString(),
       }
-      this.state.pending.push(request)
+      // Ein neuer Antrag für dieselbe Ablage ersetzt den alten
+      this.state.pending = [...this.state.pending.filter((r) => r.vaultId !== vaultId), request]
       await this.save()
       // Ein Fehler beim Benachrichtigen darf den Antrag nicht kippen
-      await this.notify({ token: request.token, dueAt: request.dueAt }).catch(() => {})
+      await this.events.requested?.(request).catch(() => {})
       return request
     })
   }
 
-  cancel(token: string): Promise<boolean> {
-    return this.serial(async () => {
-      const before = this.state.pending.length
-      this.state.pending = this.state.pending.filter((r) => r.token !== token)
-      if (this.state.pending.length === before) return false
-      await this.save()
-      return true
-    })
+  isPending(vaultId: string): boolean {
+    return this.state.pending.some((r) => r.vaultId === vaultId)
   }
 
-  pendingFor(token: string): DeletionRequest | null {
-    return this.state.pending.find((r) => r.token === token) ?? null
+  /** Erneute Anmeldung: Antrag abbrechen. Gibt true zurück, wenn es einen gab. */
+  cancel(vaultId: string): Promise<boolean> {
+    return this.serial(async () => {
+      const request = this.state.pending.find((r) => r.vaultId === vaultId)
+      if (!request) return false
+      this.state.pending = this.state.pending.filter((r) => r !== request)
+      await this.save()
+      await this.events.cancelled?.(request).catch(() => {})
+      return true
+    })
   }
 
   /** Fällige Anträge ausführen; gibt die Zahl der erledigten zurück */
@@ -102,11 +99,8 @@ export class Deletions {
       const due = this.state.pending.filter((r) => Date.parse(r.dueAt) <= now)
       if (!due.length) return 0
       for (const r of due) {
-        if (r.vaultId) {
-          await this.vaults.remove(r.vaultId)
-          if (!this.state.tombstones.includes(r.vaultId)) this.state.tombstones.push(r.vaultId)
-        }
-        if (r.endpoint) await this.push.remove(r.endpoint)
+        await this.vaults.remove(r.vaultId)
+        if (!this.state.tombstones.includes(r.vaultId)) this.state.tombstones.push(r.vaultId)
       }
       this.state.pending = this.state.pending.filter((r) => !due.includes(r))
       await this.save()

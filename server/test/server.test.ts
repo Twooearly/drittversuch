@@ -32,8 +32,11 @@ async function setup() {
   }
   process.env.LOG_LEVEL = 'silent'
   const vaults = new Vaults(dataDir)
-  const notified: { token: string; dueAt: string }[] = []
-  const deletions = new Deletions(dataDir, vaults, push, async (r) => void notified.push(r))
+  const notified: string[] = []
+  const deletions = new Deletions(dataDir, vaults, {
+    requested: async (r) => void notified.push(`antrag:${r.vaultId.slice(0, 4)}`),
+    cancelled: async (r) => void notified.push(`abbruch:${r.vaultId.slice(0, 4)}`),
+  })
   await deletions.init()
   const app = await buildApp(config, push, { vaults, deletions })
   return { app, push, sent, dataDir, config, deletions, notified }
@@ -218,40 +221,42 @@ test('Sync-Ablage: nur gültige IDs, rev schützt vor Überschreiben, Inhalt ble
   await app.close()
 })
 
-test('Löschantrag: nach 30 Tagen sind Ablage und Push-Adresse weg, alte Geräte bekommen 410, Neuanfang geht', async () => {
-  const { app, push, deletions, notified } = await setup()
+test('Löschantrag: meldet sofort alle Geräte ab, erneutes Anmelden bricht ab, nach 30 Tagen ist die Ablage weg', async () => {
+  const { app, deletions, notified } = await setup()
   const headers = { 'x-naklos-code': 'geheim' }
   const id = 'b'.repeat(64)
   const url = `/api/vault/${id}`
   await app.inject({ method: 'PUT', url, headers, payload: { data: 'QUJD', rev: 0 } })
-  await app.inject({ method: 'POST', url: '/api/subscribe', headers, payload: { subscription: sub('dev'), modules: ['I151'] } })
 
   assert.equal((await app.inject({ method: 'POST', url: '/api/deletion', payload: { vaultId: id } })).statusCode, 403)
   assert.equal((await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: {} })).statusCode, 400)
-  const res = await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: { vaultId: id, endpoint: sub('dev').endpoint } })
+  const res = await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: { vaultId: id } })
   assert.equal(res.statusCode, 200)
-  const { token, dueAt } = res.json() as { token: string; dueAt: string }
-  const days = (Date.parse(dueAt) - Date.now()) / 86_400_000
+  const days = (Date.parse((res.json() as { dueAt: string }).dueAt) - Date.now()) / 86_400_000
   assert.ok(Math.abs(days - DELETION_DAYS) < 0.01, `fällig in ${days} Tagen`)
-  assert.deepEqual(notified.map((n) => n.token), [token])
 
-  // Vor Ablauf passiert nichts, alles läuft weiter
-  assert.equal(await deletions.runDue(), 0)
+  // Sofort: angemeldete Geräte bekommen 410 und dürfen nichts mehr schreiben
+  const old = await app.inject({ method: 'GET', url, headers })
+  assert.equal(old.statusCode, 410)
+  assert.deepEqual(old.json(), { error: 'pending' })
+  assert.equal((await app.inject({ method: 'PUT', url, headers, payload: { data: 'WFla', rev: 1 } })).statusCode, 410)
+
+  // Erneute Anmeldung: Antrag abgebrochen, alles wieder da
+  const back = await app.inject({ method: 'GET', url: `${url}?login=1`, headers })
+  assert.deepEqual(back.json(), { rev: 1, data: 'QUJD', cancelledDeletion: true })
+  assert.equal(deletions.isPending(id), false)
   assert.equal((await app.inject({ method: 'GET', url, headers })).statusCode, 200)
-
-  // Zurücknehmen und neu beantragen
-  assert.equal((await app.inject({ method: 'DELETE', url: `/api/deletion/${token}`, headers })).statusCode, 204)
-  assert.equal((await app.inject({ method: 'DELETE', url: `/api/deletion/${token}`, headers })).statusCode, 404)
   assert.equal(await deletions.runDue(Date.now() + 31 * 86_400_000), 0)
-  await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: { vaultId: id, endpoint: sub('dev').endpoint } })
+  assert.deepEqual(notified, ['antrag:bbbb', 'abbruch:bbbb'])
 
-  // Nach 30 Tagen
+  // Neuer Antrag, diesmal ohne Rückkehr
+  await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: { vaultId: id } })
+  assert.equal(await deletions.runDue(), 0)
   assert.equal(await deletions.runDue(Date.now() + 30 * 86_400_000 + 1000), 1)
-  assert.equal(push.count, 0)
-  assert.equal((await app.inject({ method: 'GET', url, headers })).statusCode, 410)
-  // Ein altes Gerät darf den gelöschten Stand nicht zurückbringen …
+  assert.deepEqual((await app.inject({ method: 'GET', url, headers })).json(), { error: 'gone' })
   assert.equal((await app.inject({ method: 'PUT', url, headers, payload: { data: 'QUJD', rev: 1 } })).statusCode, 410)
-  // … eine frische Anmeldung fängt neu an
+  // Neue Anmeldung nach der Löschung: leer, aber ein Neuanfang ist möglich
+  assert.equal((await app.inject({ method: 'GET', url: `${url}?login=1`, headers })).statusCode, 404)
   assert.equal((await app.inject({ method: 'PUT', url, headers, payload: { data: 'TkVV', rev: 0 } })).statusCode, 200)
   assert.deepEqual((await app.inject({ method: 'GET', url, headers })).json(), { rev: 1, data: 'TkVV' })
   await app.close()

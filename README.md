@@ -21,7 +21,7 @@ Drei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten), **Doppelt gemoppelt** (
 | --- | --- |
 | `vapid.json` | Schlüssel für Web Push |
 | `vaults/` | Geräte-Sync: je Person eine verschlüsselte Ablage (bekannte Noten, Lose, Fortschritt). Schlüssel und Dateiname leitet die App per PBKDF2 aus dem CIS-Login ab; der Server sieht nur Chiffretext. |
-| `deletions.json` | Offene Löschanträge (Ablage-ID, Push-Adresse, Fälligkeit) und die IDs bereits gelöschter Ablagen, damit noch angemeldete Geräte sich abmelden |
+| `deletions.json` | Offene Löschanträge (Ablage-ID, Fälligkeit) und die IDs bereits gelöschter Ablagen |
 | `subscriptions.json` | Push-Adresse je Gerät und dessen Modulnummern – keine Noten, keine Namen |
 | `seen.json` | Je Modul des Betreibers ein Hash der Note (zum Erkennen von Änderungen). Weil es nur wenige mögliche Noten gibt, lässt er sich zurückrechnen. |
 | `watch-owner/` | Aktive CIS-Sitzung des Betreibers – damit kommt man ins CIS |
@@ -32,6 +32,10 @@ Zum Geräte-Sync: Wer sich auf einem zweiten Gerät mit demselben CIS-Login anme
 allen Geräten gleich, weil ihre Anordnung aus Schlüssel und Note abgeleitet wird; Fortschritt kann nur wachsen, deshalb lassen
 sich Stände immer zusammenführen. Das schützt gegen ein Datenleck am Server, nicht gegen einen böswilligen Betreiber: Der
 sieht über den Relay ohnehin Login und Noten. Nach einem Passwortwechsel zieht die Ablage beim nächsten Login um.
+
+Löschen: „Löschung beantragen“ in den Einstellungen meldet sofort alle Geräte ab (sie bekommen für die Ablage `410` und
+räumen lokal auf). Nach 30 Tagen löscht der Server die Ablage. Meldet sich die Person vorher wieder an (die App schickt dann
+`?login=1`), ist der Antrag abgebrochen und alles wieder da.
 
 Der Login des Betreibers steht in `.env`. Das Passwort gehört in einfache Anführungszeichen (`CIS_PASS='…'`), damit Docker
 Compose Zeichen wie `$` nicht als Variable liest. `VAPID_SUBJECT` muss eine echte Kontaktadresse sein; mit einem Platzhalter
@@ -88,9 +92,14 @@ Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
 
 ## Noch offen
 
-- **Bestätigungsmail beim Löschantrag:** Der Server ruft nach jedem Antrag einen `DeletionNotifier` auf
-  (`server/src/deletion.ts`, eingehängt in `server/src/index.ts`), verschickt wird aber noch nichts – und eine Mailadresse
-  kennt der Server bisher nicht. Der Text in der App kündigt die Mail schon an.
+- **Mails (geplant):** Empfänger ist der CIS-Login der Person – der ist ihre Mailadresse.
+  - Beim Löschantrag: Bestätigung, dass in 30 Tagen gelöscht wird und eine erneute Anmeldung das abbricht.
+  - Bei erneuter Anmeldung innerhalb der 30 Tage: „Willkommen zurück“-Mail, die Löschung ist abgebrochen.
+  - Haken dafür: `DeletionEvents` (`requested`, `cancelled`) in `server/src/deletion.ts`, eingehängt in `server/src/index.ts`.
+    Der Server kennt den Login bisher nicht; die App müsste ihn beim Antrag mitschicken und der Server ihn bis zur
+    Löschung bzw. zum Abbruch beim Antrag speichern. Für die „Willkommen zurück“-Mail reicht das, weil der Abbruch über
+    die Ablage-ID dem Antrag zugeordnet wird.
+  - Die App erwähnt Mails noch nicht; die Texte kommen dazu, wenn der Versand steht.
 
 **Vor dem Livegang entfernen** (nur zum Testen da):
 

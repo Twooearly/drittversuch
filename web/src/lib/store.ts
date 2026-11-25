@@ -20,11 +20,9 @@ export interface State {
   vaultRev: number
   /** Das CIS hat den gespeicherten Login abgelehnt (z.B. Passwort geändert) */
   loginFailed: boolean
-  /** Offener Löschantrag dieses Geräts (Token zum Zurücknehmen) */
-  deletion: { token: string; dueAt: string } | null
 }
 
-const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint', 'vault', 'vaultRev', 'loginFailed', 'deletion'] as const
+const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint', 'vault', 'vaultRev', 'loginFailed'] as const
 type PersistedKey = (typeof PERSISTED)[number]
 
 let state: State = {
@@ -40,7 +38,6 @@ let state: State = {
   vault: null,
   vaultRev: 0,
   loginFailed: false,
-  deletion: null,
 }
 
 const listeners = new Set<() => void>()
@@ -98,7 +95,7 @@ export async function wipe(): Promise<void> {
   } catch {
     /* nichts zu löschen */
   }
-  state = { ...state, creds: null, known: null, modules: [], tickets: [], onboarded: false, pushEndpoint: null, vault: null, vaultRev: 0, loginFailed: false, deletion: null }
+  state = { ...state, creds: null, known: null, modules: [], tickets: [], onboarded: false, pushEndpoint: null, vault: null, vaultRev: 0, loginFailed: false }
   listeners.forEach((fn) => fn())
 }
 

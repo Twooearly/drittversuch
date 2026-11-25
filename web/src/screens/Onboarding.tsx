@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ApiError, ERROR_TEXT, checkCode } from '../lib/api'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported } from '../lib/push'
 import { addTickets, getState, update } from '../lib/store'
-import { DELETED_NOTICE, sync, syncErrorKind } from '../lib/sync'
+import { END_NOTICE, type EndReason, sync, syncErrorKind, takeCancelledDeletion } from '../lib/sync'
 import { createDemoTicket, stackOrder } from '../lib/tickets'
 
 type Step = 'install' | 'code' | 'login' | 'push' | 'demo'
@@ -16,6 +16,12 @@ addEventListener('beforeinstallprompt', (e) => {
   installPrompt = e as InstallPrompt
 })
 
+const ENDED_TEXT: Record<EndReason, string> = {
+  requested: 'Löschung beantragt. In 30 Tagen werden deine Daten vom Server gelöscht. Meldest du dich vorher wieder an, wird die Löschung abgebrochen.',
+  pending: 'Du wurdest abgemeldet, weil die Löschung deiner Daten beantragt wurde. Meldest du dich innerhalb von 30 Tagen wieder an, wird sie abgebrochen.',
+  gone: 'Deine Daten wurden wie beantragt vom Server gelöscht. Du kannst jederzeit neu anfangen.',
+}
+
 export function Onboarding() {
   // Auf dem iPhone hat die installierte App einen eigenen Speicher: erst installieren, dann anmelden
   const needsInstall = isIOS() && !isStandalone()
@@ -26,16 +32,17 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [canInstall, setCanInstall] = useState(!!installPrompt)
-  // Nach einer ausgeführten Löschung einmal erklären, warum man abgemeldet ist
-  const [deleted] = useState(() => {
+  // Nach einer Abmeldung wegen Löschung einmal erklären, was passiert ist
+  const [ended] = useState(() => {
     try {
-      const hit = sessionStorage.getItem(DELETED_NOTICE) === '1'
-      sessionStorage.removeItem(DELETED_NOTICE)
-      return hit
+      const reason = sessionStorage.getItem(END_NOTICE) as EndReason | null
+      sessionStorage.removeItem(END_NOTICE)
+      return reason
     } catch {
-      return false
+      return null
     }
   })
+  const [cancelled, setCancelled] = useState(false)
   const [count, setCount] = useState(0)
   // Stand, der von anderen Geräten übernommen wurde
   const [restored, setRestored] = useState<{ open: number; done: number } | null>(null)
@@ -70,6 +77,7 @@ export function Onboarding() {
     e.preventDefault()
     void run(async () => {
       const fresh = await sync({ user: user.trim(), pass })
+      setCancelled(takeCancelledDeletion())
       const real = getState().tickets.filter((t) => !t.demo)
       const open = stackOrder(real).length
       setCount(open)
@@ -97,9 +105,9 @@ export function Onboarding() {
         <p class="mt-2 font-bold">Deine Noten. Als Rubbellos.</p>
       </div>
 
-      {deleted && (
+      {ended && step !== 'push' && step !== 'demo' && (
         <p class="panel mb-4 text-sm" role="status">
-          Deine Daten wurden wie beantragt vom Server gelöscht. Du kannst jederzeit neu anfangen.
+          {ENDED_TEXT[ended]}
         </p>
       )}
 
@@ -189,7 +197,9 @@ export function Onboarding() {
           <>
             <h2 class="font-display text-xl">Angemeldet</h2>
             <p class="mt-2 text-sm">
-              {restored
+              {cancelled
+                ? `Willkommen zurück! Die Löschung ist abgebrochen, dein Stand ist wieder da: ${restored?.open === 1 ? 'ein Los' : `${restored?.open ?? 0} Lose`} auf dem Stapel, ${restored?.done ?? 0} in der Sammlung.`
+                : restored
                 ? `Willkommen zurück! Dein Stand von deinen anderen Geräten ist da: ${restored.open === 1 ? 'ein Los' : `${restored.open} Lose`} auf dem Stapel, ${restored.done} in der Sammlung.`
                 : count === 0
                 ? 'Im CIS steht noch keine Note. Für jede neue bekommst du ein Rubbellos.'

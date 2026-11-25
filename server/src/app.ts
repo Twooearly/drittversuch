@@ -26,7 +26,7 @@ export interface AppDeps {
 
 export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): Promise<FastifyInstance> {
   const vaults = deps.vaults ?? new Vaults(config.dataDir)
-  const deletions = deps.deletions ?? new Deletions(config.dataDir, vaults, push)
+  const deletions = deps.deletions ?? new Deletions(config.dataDir, vaults)
   if (!deps.deletions) await deletions.init()
 
   const app = Fastify({
@@ -99,11 +99,23 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     const id = vaultId(req)
     if (!id) return reply.code(400).send({ error: 'input' })
     reply.header('cache-control', 'no-store')
-    // Gelöscht: noch angemeldete Geräte melden sich daraufhin ab
-    if (deletions.isGone(id)) return reply.code(410).send({ error: 'gone' })
+    // Bei einer Anmeldung schickt das Gerät ?login=1. Die ID kennt nur, wer den CIS-Login kennt.
+    const login = (req.query as { login?: string }).login === '1'
+    if (deletions.isGone(id)) {
+      // Gelöscht: ein altes Gerät meldet sich ab, eine neue Anmeldung fängt von vorn an
+      if (!login) return reply.code(410).send({ error: 'gone' })
+      await deletions.revive(id)
+      return reply.code(404).send({ error: 'none' })
+    }
+    let cancelled = false
+    if (deletions.isPending(id)) {
+      // Löschung beantragt: angemeldete Geräte werden abgemeldet; wer sich neu anmeldet, bricht den Antrag ab
+      if (!login) return reply.code(410).send({ error: 'pending' })
+      cancelled = await deletions.cancel(id)
+    }
     const entry = await vaults.get(id)
     if (!entry) return reply.code(404).send({ error: 'none' })
-    return { rev: entry.rev, data: entry.data }
+    return { rev: entry.rev, data: entry.data, ...(cancelled ? { cancelledDeletion: true } : {}) }
   })
 
   app.put(
@@ -120,6 +132,8 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
         if (rev !== 0) return reply.code(410).send({ error: 'gone' })
         await deletions.revive(id)
       }
+      // Abgemeldete Geräte dürfen bis zur Löschung nichts mehr schreiben
+      if (deletions.isPending(id)) return reply.code(410).send({ error: 'pending' })
       const result = await vaults.put(id, data, rev)
       if (result.ok) return { rev: result.rev }
       return reply.code(409).send(result.current ? { rev: result.current.rev, data: result.current.data } : { rev: 0 })
@@ -133,21 +147,12 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     return reply.code(204).send()
   })
 
-  // Löschantrag: nach 30 Tagen verschwinden Ablage und Push-Adresse; bis dahin per Token zurücknehmbar
+  // Löschantrag: meldet sofort alle Geräte ab, gelöscht wird nach 30 Tagen; erneutes Anmelden bricht ab
   app.post('/api/deletion', { preHandler: invited, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const body = (req.body ?? {}) as { vaultId?: unknown; endpoint?: unknown }
-    const vaultId = typeof body.vaultId === 'string' && VAULT_ID.test(body.vaultId) ? body.vaultId : null
-    const endpoint = text(body.endpoint, 2000)
-    if (!vaultId && !endpoint) return reply.code(400).send({ error: 'input' })
-    if (endpoint && !/^https:\/\//.test(endpoint)) return reply.code(400).send({ error: 'input' })
-    const request = await deletions.request(vaultId, endpoint)
-    return { token: request.token, dueAt: request.dueAt }
-  })
-
-  app.delete('/api/deletion/:token', { preHandler: invited, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
-    const token = (req.params as { token?: string }).token ?? ''
-    if (!/^[0-9a-f]{32}$/.test(token)) return reply.code(400).send({ error: 'input' })
-    return (await deletions.cancel(token)) ? reply.code(204).send() : reply.code(404).send({ error: 'none' })
+    const body = (req.body ?? {}) as { vaultId?: unknown }
+    if (typeof body.vaultId !== 'string' || !VAULT_ID.test(body.vaultId)) return reply.code(400).send({ error: 'input' })
+    const request = await deletions.request(body.vaultId)
+    return { dueAt: request.dueAt }
   })
 
   // Selbsttest aus den Einstellungen: nur an das eigene Gerät

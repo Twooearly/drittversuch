@@ -14,8 +14,8 @@ const push = new Push(config.dataDir, config.vapidSubject)
 await push.init()
 
 const vaults = new Vaults(config.dataDir)
-// Bestätigungsmail kommt hier als dritter Parameter dazu (DeletionNotifier)
-const deletions = new Deletions(config.dataDir, vaults, push)
+// Geplant: Mails bei Antrag und Abbruch kommen hier als dritter Parameter dazu (DeletionEvents), siehe README
+const deletions = new Deletions(config.dataDir, vaults)
 await deletions.init()
 
 const app = await buildApp(config, push, { vaults, deletions })

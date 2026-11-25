@@ -1,18 +1,14 @@
 import type { ComponentChildren, RefObject } from 'preact'
 import { useRef, useState } from 'preact/hooks'
 import { BackIcon } from '../components/icons'
-import { ERROR_TEXT, cancelDeletion, requestDeletion } from '../lib/api'
+import { ERROR_TEXT, requestDeletion } from '../lib/api'
 import { SCALE } from '../lib/grades'
 import { disablePush, enablePush, isIOS, isStandalone, pushProblem, pushSupported, testPush } from '../lib/push'
 import { addTickets, getState, update, useStore, wipe } from '../lib/store'
-import { forgetSynced, syncErrorKind } from '../lib/sync'
+import { endSession, forgetSynced, syncErrorKind } from '../lib/sync'
 import { createDemoTicket } from '../lib/tickets'
 import type { TicketKind } from '../lib/types'
 import { KIND_NAME } from './TicketScreen'
-
-function day(iso: string): string {
-  return new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-}
 
 /** Bestätigungs- und Info-Fenster (unten auf dem Handy, mittig auf großen Bildschirmen) */
 function Modal({ ref, title, children, actions }: { ref: RefObject<HTMLDialogElement | null>; title: string; children: ComponentChildren; actions?: ComponentChildren }) {
@@ -36,7 +32,7 @@ function Modal({ ref, title, children, actions }: { ref: RefObject<HTMLDialogEle
 }
 
 export function Settings() {
-  const { settings, pushEndpoint, creds, deletion } = useStore()
+  const { settings, pushEndpoint, creds, vault } = useStore()
   const [kind, setKind] = useState<TicketKind | ''>('')
   const [grade, setGrade] = useState('')
   const [pushNote, setPushNote] = useState('')
@@ -77,31 +73,20 @@ export function Settings() {
     location.reload()
   }
 
+  // Antrag stellen und dieses Gerät sofort abmelden; die anderen folgen beim nächsten Abgleich
   const requestDelete = async () => {
+    const { vault: keys, code } = getState()
+    if (!keys) return
     setBusy(true)
     setDeletionError('')
     try {
-      const { vault, pushEndpoint: endpoint, code } = getState()
-      const result = await requestDeletion(vault?.id ?? null, endpoint, code)
-      update({ deletion: result })
-      deletionDialog.current?.close()
+      await requestDeletion(keys.id, code)
+      // Kein Neuladen: das Onboarding erscheint sofort und zeigt den Hinweis genau einmal
+      await endSession('requested')
     } catch (e) {
       setDeletionError(ERROR_TEXT[syncErrorKind(e)])
+      setBusy(false)
     }
-    setBusy(false)
-  }
-
-  const cancelDelete = async () => {
-    if (!deletion) return
-    setBusy(true)
-    setDeletionError('')
-    try {
-      await cancelDeletion(deletion.token, getState().code)
-      update({ deletion: null })
-    } catch (e) {
-      setDeletionError(ERROR_TEXT[syncErrorKind(e)])
-    }
-    setBusy(false)
   }
 
   return (
@@ -194,27 +179,11 @@ export function Settings() {
         </p>
         {creds && <p class="mt-2 text-sm opacity-70">Angemeldet als {creds.user}</p>}
 
-        {deletion && (
-          <div class="mt-3 rounded-xl border-2 border-error p-3 text-sm">
-            <p class="font-bold text-error">Löschung beantragt</p>
-            <p class="mt-1">Am {day(deletion.dueAt)} löschen wir alle deine Daten vom Server.</p>
-          </div>
-        )}
-        {deletionError && (
-          <p class="mt-3 text-sm font-bold text-error" role="alert">
-            {deletionError}
-          </p>
-        )}
-
         <div class="mt-3 grid gap-3">
           <button type="button" class="btn btn-outline" onClick={() => logoutDialog.current?.showModal()}>
             Abmelden
           </button>
-          {deletion ? (
-            <button type="button" class="btn btn-outline" disabled={busy} onClick={cancelDelete}>
-              {busy ? <span class="loading loading-spinner loading-sm" /> : 'Zurücknehmen'}
-            </button>
-          ) : (
+          {vault && (
             <button type="button" class="btn btn-error btn-outline" onClick={() => deletionDialog.current?.showModal()}>
               Löschung beantragen
             </button>
@@ -259,11 +228,8 @@ export function Settings() {
           </button>
         }
       >
-        <p>
-          In 30 Tagen löschen wir alles, was der Server von dir hat: deine verschlüsselten Lose und deine Sammlung – auch für deine
-          anderen Geräte – und die Adresse für Benachrichtigungen.
-        </p>
-        <p>Bis dahin läuft Naklos normal weiter und du kannst den Antrag hier zurücknehmen. Du bekommst eine Bestätigung per Mail.</p>
+        <p>Du wirst auf allen Geräten abgemeldet. In 30 Tagen werden deine Lose und deine Sammlung vom Server gelöscht.</p>
+        <p>Meldest du dich vorher wieder an, wird die Löschung abgebrochen und alles ist wieder da.</p>
         {deletionError && <p class="font-bold text-error">{deletionError}</p>}
       </Modal>
     </div>

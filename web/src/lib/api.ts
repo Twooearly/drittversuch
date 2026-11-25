@@ -1,6 +1,6 @@
 import type { ApiModule, Creds } from './types'
 
-export type ApiErrorKind = 'login' | 'code' | 'cis' | 'rate' | 'network' | 'gone'
+export type ApiErrorKind = 'login' | 'code' | 'cis' | 'rate' | 'network' | 'gone' | 'pending'
 
 export class ApiError extends Error {
   kind: ApiErrorKind
@@ -17,6 +17,7 @@ export const ERROR_TEXT: Record<ApiErrorKind, string> = {
   rate: 'Zu viele Versuche. Warte kurz.',
   network: 'Keine Verbindung zum Naklos-Server.',
   gone: 'Deine Daten wurden gelöscht.',
+  pending: 'Die Löschung deiner Daten ist beantragt.',
 }
 
 async function call<T>(path: string, code: string, init: RequestInit = {}): Promise<T> {
@@ -61,6 +62,8 @@ export function sendTestPush(endpoint: string, code: string): Promise<void> {
 export interface VaultBlob {
   rev: number
   data: string
+  /** Die Anmeldung hat einen offenen Löschantrag abgebrochen */
+  cancelledDeletion?: boolean
 }
 
 async function vaultFetch(id: string, code: string, init: RequestInit = {}): Promise<Response> {
@@ -74,15 +77,20 @@ async function vaultFetch(id: string, code: string, init: RequestInit = {}): Pro
   }
 }
 
-function vaultError(res: Response): ApiError {
-  return new ApiError(res.status === 403 ? 'code' : res.status === 429 ? 'rate' : res.status === 410 ? 'gone' : 'network')
+async function vaultError(res: Response): Promise<ApiError> {
+  if (res.status === 410) {
+    // 410 heißt: Löschung beantragt (pending) oder schon ausgeführt (gone)
+    const body = (await res.json().catch(() => ({}))) as { error?: string }
+    return new ApiError(body.error === 'pending' ? 'pending' : 'gone')
+  }
+  return new ApiError(res.status === 403 ? 'code' : res.status === 429 ? 'rate' : 'network')
 }
 
-/** null = für diese ID liegt noch nichts auf dem Server */
-export async function getVault(id: string, code: string): Promise<VaultBlob | null> {
-  const res = await vaultFetch(id, code)
+/** null = für diese ID liegt noch nichts auf dem Server. `login`: bei einer Anmeldung (bricht einen Löschantrag ab) */
+export async function getVault(id: string, code: string, login = false): Promise<VaultBlob | null> {
+  const res = await vaultFetch(login ? `${id}?login=1` : id, code)
   if (res.status === 404) return null
-  if (!res.ok) throw vaultError(res)
+  if (!res.ok) throw await vaultError(res)
   return (await res.json()) as VaultBlob
 }
 
@@ -93,30 +101,19 @@ export async function putVault(id: string, code: string, data: string, rev: numb
     const current = (await res.json()) as Partial<VaultBlob>
     return { ok: false, current: current.data ? (current as VaultBlob) : null }
   }
-  if (!res.ok) throw vaultError(res)
+  if (!res.ok) throw await vaultError(res)
   return { ok: true, rev: ((await res.json()) as { rev: number }).rev }
 }
 
 export async function deleteVault(id: string, code: string): Promise<void> {
   const res = await vaultFetch(id, code, { method: 'DELETE' })
-  if (!res.ok && res.status !== 404) throw vaultError(res)
+  if (!res.ok && res.status !== 404) throw await vaultError(res)
 }
 
 // ───────── Löschantrag ─────────
 
-export function requestDeletion(vaultId: string | null, endpoint: string | null, code: string): Promise<{ token: string; dueAt: string }> {
-  return call('/api/deletion', code, { method: 'POST', body: JSON.stringify({ vaultId, endpoint }) })
-}
-
-export async function cancelDeletion(token: string, code: string): Promise<void> {
-  let res: Response
-  try {
-    res = await fetch(`/api/deletion/${token}`, { method: 'DELETE', headers: { 'x-naklos-code': code } })
-  } catch {
-    throw new ApiError('network')
-  }
-  // 404: schon ausgeführt oder anderswo zurückgenommen – für das Gerät ist der Antrag so oder so erledigt
-  if (!res.ok && res.status !== 404) throw new ApiError(res.status === 403 ? 'code' : res.status === 429 ? 'rate' : 'network')
+export function requestDeletion(vaultId: string, code: string): Promise<{ dueAt: string }> {
+  return call('/api/deletion', code, { method: 'POST', body: JSON.stringify({ vaultId }) })
 }
 
 export function deleteSubscription(endpoint: string, code: string): Promise<void> {

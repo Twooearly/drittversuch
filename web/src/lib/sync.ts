@@ -33,11 +33,13 @@ async function run(override?: Creds): Promise<number> {
   try {
     // Neues Passwort = neue Ablage: vorher den letzten Stand aus der alten einmischen, damit nichts verloren geht
     if (vault && vault.id !== keys.id) await vaultOp(() => pull(vault)).catch(() => {})
-    rev = await vaultOp(() => pull(keys))
+    // Bei einer Anmeldung: ein offener Löschantrag wird damit abgebrochen
+    rev = await vaultOp(() => pull(keys, !!override))
     pulled = true
   } catch (e) {
-    if (isGone(e)) {
-      await endDeleted()
+    const reason = removal(e)
+    if (reason) {
+      await endSession(reason)
       return 0
     }
     /* offline oder Ablage unlesbar: Noten trotzdem holen, aber nichts zurückschreiben */
@@ -54,7 +56,8 @@ async function run(override?: Creds): Promise<number> {
 
   if (pulled && getState().vault?.id === keys.id) {
     await vaultOp(() => push(keys)).catch(async (e) => {
-      if (isGone(e)) await endDeleted()
+      const reason = removal(e)
+      if (reason) await endSession(reason)
     })
     if (vault && vault.id !== keys.id) void deleteVault(vault.id, getState().code).catch(() => {})
   }
@@ -114,15 +117,24 @@ function absorb(keys: VaultKeys, remote: VaultPayload, rev: number): void {
   synced = { id: keys.id, payload: remote }
 }
 
-const isGone = (e: unknown) => e instanceof ApiError && e.kind === 'gone'
+/**
+ * Warum ein Gerät abgemeldet wurde – das Onboarding erklärt es danach einmal:
+ *  requested: hier wurde die Löschung beantragt
+ *  pending:   auf einem anderen Gerät wurde die Löschung beantragt
+ *  gone:      die Löschung ist ausgeführt
+ */
+export type EndReason = 'requested' | 'pending' | 'gone'
+export const END_NOTICE = 'naklos:abgemeldet'
 
-export const DELETED_NOTICE = 'naklos:geloescht'
+function removal(e: unknown): EndReason | null {
+  return e instanceof ApiError && (e.kind === 'pending' || e.kind === 'gone') ? e.kind : null
+}
 
-/** Die Daten wurden auf Wunsch gelöscht: auch dieses Gerät meldet sich ab und räumt auf */
-async function endDeleted(): Promise<void> {
+/** Abmelden und lokal alles löschen, mit Hinweis für das Onboarding */
+export async function endSession(reason: EndReason): Promise<void> {
   // Merker vor dem Löschen setzen: wipe() zeigt sofort das Onboarding, und das liest ihn beim Aufbau
   try {
-    sessionStorage.setItem(DELETED_NOTICE, '1')
+    sessionStorage.setItem(END_NOTICE, reason)
   } catch {
     /* Hinweis ist nur Kosmetik */
   }
@@ -132,16 +144,19 @@ async function endDeleted(): Promise<void> {
   location.hash = '#/'
 }
 
+let cancelledDeletion = false
+
+/** Hat die letzte Anmeldung einen Löschantrag abgebrochen? (einmal abfragbar) */
+export function takeCancelledDeletion(): boolean {
+  const was = cancelledDeletion
+  cancelledDeletion = false
+  return was
+}
+
 /** Holt und mischt ein; gibt die Revision zurück (0 = noch keine Ablage) */
-async function pull(keys: VaultKeys): Promise<number> {
-  let blob
-  try {
-    blob = await getVault(keys.id, getState().code)
-  } catch (e) {
-    // Gelöschte Ablage: ein frisch angemeldetes Gerät fängt einfach neu an, ein altes meldet sich ab
-    if (isGone(e) && getState().known === null) return 0
-    throw e
-  }
+async function pull(keys: VaultKeys, login = false): Promise<number> {
+  const blob = await getVault(keys.id, getState().code, login)
+  if (blob?.cancelledDeletion) cancelledDeletion = true
   if (!blob) {
     if (getState().vault?.id === keys.id) update({ vaultRev: 0 })
     return 0
