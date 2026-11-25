@@ -99,6 +99,15 @@ describe('Zusammenführen', () => {
     expect(mergeTickets([done1], [done2])[0].doneAt).toBe(200)
   })
 
+  it('ausgepackt bleibt ausgepackt', async () => {
+    const keys = await deriveVault({ user: 'erika', pass: 'geheim' }, FAST)
+    const base = await ticketFor(keys, mod('I101'))
+    const opened = { ...base, unwrapped: true }
+    expect(mergeTickets([base], [opened])[0].unwrapped).toBe(true)
+    expect(mergeTickets([opened], [base])[0].unwrapped).toBe(true)
+    expect(mergeTickets([base], [base])[0].unwrapped).toBeFalsy()
+  })
+
   it('zwei verschiedene Lose für dieselbe Note (aus der Zeit vor dem Sync): das weiter gerubbelte gewinnt', () => {
     const a = createTicket(mod('I101'), { seed: 1, now: 1 })
     const b = { ...createTicket(mod('I101'), { seed: 2, now: 2 }), done: true, doneAt: 9 }

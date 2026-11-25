@@ -131,5 +131,11 @@ export const sfx = {
     burst(0.1, 900, 0.6)
     tones([{ f: 110, to: 55, d: 0.16, type: 'sine', v: 0.5 }])
   },
+  /** Packung reißt auf */
+  rip: () => {
+    burst(0.3, 5200, 0.5)
+    burst(0.12, 900, 0.35)
+    tones([{ f: 320, to: 960, d: 0.2, type: 'sine', v: 0.08 }])
+  },
   coin: () => tones([{ f: 1976, d: 0.06, type: 'square', v: 0.05 }, { f: 2637, t: 0.05, d: 0.25, type: 'square', v: 0.05 }]),
 }

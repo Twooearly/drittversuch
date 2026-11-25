@@ -6,7 +6,9 @@ import { tierOf } from '../lib/grades'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported, type PushResult } from '../lib/push'
 import { update, useStore } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
-import { stackOrder } from '../lib/tickets'
+import { isWrapped, stackOrder } from '../lib/tickets'
+import { go } from '../lib/transition'
+import { PackMini } from '../components/Pack'
 import type { Ticket } from '../lib/types'
 import { KIND_NAME } from './TicketScreen'
 
@@ -105,10 +107,45 @@ function badgeOf(ticket: Ticket): string {
 function Stack({ tickets }: { tickets: Ticket[] }) {
   const [top, ...rest] = tickets
   const behind = rest.slice(0, 2)
+  const sub = top.demo ? ' · Probe-Los' : top.backfill && top.gradedAt ? ` · eingetragen am ${when(top.gradedAt)}` : ''
+
+  // Oben liegt eine Packung: die Los-Art bleibt bis zum Aufreißen eine Überraschung
+  if (isWrapped(top)) {
+    return (
+      <>
+        <div class="pile pile-packs" style={{ '--behind': behind.length }}>
+          {behind
+            .map((t, i) => (
+              <div key={t.id} class={`pile-back pile-back-${i + 1}`} aria-hidden="true">
+                <PackMini />
+              </div>
+            ))
+            .reverse()}
+          <a
+            href={`#/los/${top.id}`}
+            class="pack-link pile-top"
+            aria-label={`Packung öffnen: ${top.title}`}
+            onClick={(e) => {
+              e.preventDefault()
+              go(`#/los/${top.id}`)
+            }}
+          >
+            <PackMini ticket={top} name />
+            <span class="badge badge-secondary absolute -top-2 -right-2 font-bold shadow">{badgeOf(top)}</span>
+          </a>
+        </div>
+        <p class="pack-cta">Antippen und aufreißen ›</p>
+        {top.backfill && top.gradedAt && <p class="pack-sub">eingetragen am {when(top.gradedAt)}</p>}
+      </>
+    )
+  }
+
   return (
     <div class="pile" style={{ '--behind': behind.length }}>
       {behind
-        .map((t, i) => <div key={t.id} class={`ticket-mini ticket-${t.kind} pile-back pile-back-${i + 1}`} aria-hidden="true" />)
+        .map((t, i) => (
+          <div key={t.id} class={`ticket-mini ${isWrapped(t) ? 'ticket-wrapped' : `ticket-${t.kind}`} pile-back pile-back-${i + 1}`} aria-hidden="true" />
+        ))
         .reverse()}
       <a href={`#/los/${top.id}`} class={`ticket-mini ticket-${top.kind} pile-top`}>
         <span class="badge badge-secondary absolute -top-2 -right-2 font-bold shadow">{badgeOf(top)}</span>
@@ -116,7 +153,7 @@ function Stack({ tickets }: { tickets: Ticket[] }) {
         <p class="mt-2 font-bold leading-tight">{top.title}</p>
         <p class="mt-1 text-xs opacity-80">
           {top.moduleNr}
-          {top.demo ? ' · Probe-Los' : top.backfill && top.gradedAt ? ` · eingetragen am ${when(top.gradedAt)}` : ''}
+          {sub}
         </p>
         <span class="ticket-mini-cta">Jetzt rubbeln ›</span>
       </a>

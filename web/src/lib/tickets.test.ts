@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SCALE, gradeKey, labelOf, newGrades, normalizeGrade, tierOf } from './grades'
 import { rng } from './rng'
-import { buildGrid3, buildPair, buildPulls, createDemoTicket, createTicket, parseEntryDate, stackOrder } from './tickets'
+import { buildGrid3, buildPair, buildPulls, createDemoTicket, createTicket, isWrapped, parseEntryDate, stackOrder } from './tickets'
 import type { ApiModule } from './types'
 
 const count = (xs: string[], x: string) => xs.filter((c) => c === x).length
@@ -164,5 +164,16 @@ describe('Stapel', () => {
     const finished = { ...t('fertig', { now: 300 }), done: true }
     const order = stackOrder([newB, fresh1, finished, oldB, started, fresh2]).map((x) => x.moduleNr)
     expect(order).toEqual(['B-mitte', 'N2', 'N1', 'B-alt', 'B-neu'])
+  })
+})
+
+describe('Verpackung', () => {
+  it('neue Lose sind verpackt; ausgepackte, angerubbelte und fertige nicht', () => {
+    const t = createDemoTicket('grid3', '1,3')
+    expect(isWrapped(t)).toBe(true)
+    expect(isWrapped({ ...t, unwrapped: true })).toBe(false)
+    expect(isWrapped({ ...t, revealed: t.revealed.map((_, i) => i === 0) })).toBe(false)
+    expect(isWrapped({ ...createDemoTicket('slot', '2,0'), pullsDone: 1 })).toBe(false)
+    expect(isWrapped({ ...t, done: true })).toBe(false)
   })
 })

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'preact/hooks'
+import { Unwrap } from '../components/Pack'
 import { Finale } from '../games/Finale'
 import { GridTicket } from '../games/GridTicket'
 import { SlotMachine } from '../games/SlotMachine'
 import { getState, update, updateTicket, useStore } from '../lib/store'
+import { isWrapped } from '../lib/tickets'
+import { go, takeMorph } from '../lib/transition'
 import type { Ticket, TicketKind } from '../lib/types'
 
 export const KIND_NAME: Record<TicketKind, string> = {
@@ -23,6 +26,15 @@ export function TicketScreen({ id }: { id: string }) {
   const { tickets, settings } = useStore()
   const ticket = tickets.find((t) => t.id === id)
   const [finale, setFinale] = useState(() => !!ticket && (ticket.done || alreadyWon(ticket)))
+  // packed: noch in der Folie · emerging: gleitet gerade heraus · shown: normal
+  const [stage, setStage] = useState<'packed' | 'emerging' | 'shown'>(() => (ticket && isWrapped(ticket) ? 'packed' : 'shown'))
+  const [morphed] = useState(takeMorph)
+
+  useEffect(() => {
+    if (stage !== 'emerging') return
+    const t = setTimeout(() => setStage('shown'), 900)
+    return () => clearTimeout(t)
+  }, [stage])
 
   useEffect(() => {
     if (!ticket) location.hash = '#/'
@@ -32,6 +44,11 @@ export function TicketScreen({ id }: { id: string }) {
   const win = () => {
     updateTicket(ticket.id, { done: true, doneAt: Date.now() })
     setFinale(true)
+  }
+
+  const unwrap = () => {
+    updateTicket(ticket.id, { unwrapped: true })
+    setStage('emerging')
   }
 
   const close = () => {
@@ -53,7 +70,7 @@ export function TicketScreen({ id }: { id: string }) {
         </button>
       </header>
 
-      <article class={`ticket ticket-${ticket.kind}`}>
+      <article class={`ticket ticket-${ticket.kind} ${stage === 'packed' ? 'ticket-packed' : stage === 'emerging' ? 'ticket-emerge' : ''}`}>
         <div class="ticket-head">
           <p class="font-display text-2xl leading-none">{KIND_NAME[ticket.kind]}</p>
           <p class="mt-1 text-xs font-bold uppercase tracking-widest opacity-80">Naklos · Die Notenlotterie</p>
@@ -80,6 +97,7 @@ export function TicketScreen({ id }: { id: string }) {
         </footer>
       </article>
 
+      {stage !== 'shown' && <Unwrap ticket={ticket} morphed={morphed} onOpen={unwrap} onBack={() => go('#/')} />}
       {finale && <Finale ticket={ticket} onClose={close} />}
     </div>
   )

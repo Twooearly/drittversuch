@@ -34,6 +34,8 @@ export interface Ticket {
   pulls: string[][]
   revealed: boolean[]
   pullsDone: number
+  /** Packung aufgerissen – kann wie das Freirubbeln nur von nein zu ja wechseln */
+  unwrapped?: boolean
   done: boolean
   createdAt: number
   doneAt?: number

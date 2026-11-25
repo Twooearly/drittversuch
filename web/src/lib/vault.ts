@@ -93,7 +93,7 @@ export async function ticketIdentity(keys: VaultKeys, gradeKey: string): Promise
 // Fortschritt kann nur wachsen (Felder werden frei, Lose werden fertig). Deshalb lässt sich jeder
 // Stand mit jedem anderen zusammenführen, egal in welcher Reihenfolge die Geräte synchronisieren.
 
-const progress = (t: Ticket) => (t.done ? 1e6 : 0) + t.revealed.filter(Boolean).length + t.pullsDone
+const progress = (t: Ticket) => (t.done ? 1e6 : 0) + t.revealed.filter(Boolean).length + t.pullsDone + (t.unwrapped ? 0.5 : 0)
 
 function minDefined(a?: number, b?: number): number | undefined {
   if (a === undefined) return b
@@ -109,6 +109,7 @@ export function mergeTicket(a: Ticket, b: Ticket): Ticket {
     ...a,
     revealed: a.revealed.map((r, i) => r || !!b.revealed[i]),
     pullsDone: Math.max(a.pullsDone, b.pullsDone),
+    unwrapped: a.unwrapped || b.unwrapped || undefined,
     done,
     doneAt: done ? minDefined(a.done ? a.doneAt : undefined, b.done ? b.doneAt : undefined) : undefined,
     createdAt: Math.min(a.createdAt, b.createdAt),

@@ -103,11 +103,11 @@ export function parseEntryDate(text?: string): number | undefined {
 }
 
 /**
- * Reihenfolge auf dem Stapel, oberstes zuerst: angefangene Lose, dann neue Noten (neueste zuerst),
+ * Reihenfolge auf dem Stapel, oberstes zuerst: angefangene (oder schon ausgepackte) Lose, dann neue Noten (neueste zuerst),
  * dann nachgeholte (älteste zuerst – man rubbelt sich chronologisch durchs Studium).
  */
 export function stackOrder(tickets: readonly Ticket[]): Ticket[] {
-  const started = (t: Ticket) => t.revealed.some(Boolean) || t.pullsDone > 0
+  const started = (t: Ticket) => !!t.unwrapped || t.revealed.some(Boolean) || t.pullsDone > 0
   const rank = (t: Ticket) => (started(t) ? 0 : t.backfill ? 2 : 1)
   return tickets
     .filter((t) => !t.done)
@@ -117,6 +117,11 @@ export function stackOrder(tickets: readonly Ticket[]): Ticket[] {
       if (rank(a) === 2) return (a.gradedAt ?? a.createdAt) - (b.gradedAt ?? b.createdAt) || a.moduleNr.localeCompare(b.moduleNr)
       return b.createdAt - a.createdAt
     })
+}
+
+/** Noch in der Goldfolie: weder ausgepackt noch angerubbelt (ältere Lose kennen das Feld nicht) */
+export function isWrapped(t: Ticket): boolean {
+  return !t.unwrapped && !t.done && !t.revealed.some(Boolean) && t.pullsDone === 0
 }
 
 export function createTicket(m: ApiModule, opts: TicketOptions = {}): Ticket {

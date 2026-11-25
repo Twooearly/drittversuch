@@ -68,3 +68,12 @@ export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cell
   }
   return c
 }
+
+let packFoil = ''
+
+/** Goldfolie der Lose-Packungen: einmal gerendert, danach nur noch als Hintergrundbild verwendet */
+export function ensurePackFoil(): void {
+  if (packFoil || typeof document === 'undefined') return
+  packFoil = makeFoil(320, 427, 2, 'gold', []).toDataURL('image/jpeg', 0.85)
+  document.documentElement.style.setProperty('--pack-foil', `url("${packFoil}")`)
+}
