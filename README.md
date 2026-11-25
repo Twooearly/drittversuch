@@ -100,6 +100,11 @@ Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
     Löschung bzw. zum Abbruch beim Antrag speichern. Für die „Willkommen zurück“-Mail reicht das, weil der Abbruch über
     die Ablage-ID dem Antrag zugeordnet wird.
   - Die App erwähnt Mails noch nicht; die Texte kommen dazu, wenn der Versand steht.
+- **Haptik auf dem iPhone (Experiment, nach dem Deploy am Gerät testen):** `navigator.vibrate` gibt es auf iOS nicht, und
+  die `vibrate`-Option von Benachrichtigungen ignoriert iOS. Möglicher Umweg: Safari ab iOS 18 gibt beim Umlegen eines
+  Schalters (`<input type="checkbox" switch>`) ein kurzes haptisches Feedback; ein unsichtbarer Schalter, der beim Rubbeln
+  umgelegt wird, könnte das nutzen. Inoffiziell – zu prüfen: geht es in der installierten App, auch beim Wischen (nicht nur
+  beim Tippen), und wie oft hintereinander. Wenn ja: Vibration-Schalter in den Einstellungen auf dem iPhone wieder freigeben.
 
 **Vor dem Livegang entfernen** (nur zum Testen da):
 
