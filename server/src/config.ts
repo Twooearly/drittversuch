@@ -32,6 +32,12 @@ export interface Config {
 export function loadConfig(): Config {
   const inviteCode = env.INVITE_CODE ?? (production ? '' : 'dev')
   if (!inviteCode) throw new Error('INVITE_CODE fehlt: ohne Code wäre der Relay ein offener CIS-Zugang.')
+  // Apple lehnt Pushes mit Platzhalter-Kontakt ab – dann kämen auf iPhones stillschweigend keine Benachrichtigungen an
+  const vapidSubject = env.VAPID_SUBJECT ?? (production ? '' : 'mailto:naklos@localhost')
+  const validSubject = /^(mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}|https:\/\/\S+)$/i.test(vapidSubject) && !/example\.|localhost/i.test(vapidSubject)
+  if (production && !validSubject) {
+    throw new Error('VAPID_SUBJECT fehlt oder ist ein Platzhalter: nötig ist eine echte mailto:- oder https:-Adresse, sonst bekommen iPhones keine Benachrichtigungen.')
+  }
   const accounts: Account[] = env.CIS_USER && env.CIS_PASS ? [{ id: 'owner', user: env.CIS_USER, pass: env.CIS_PASS }] : []
   return {
     port: Number(env.PORT ?? 8787),
@@ -44,7 +50,7 @@ export function loadConfig(): Config {
     adminToken: env.ADMIN_TOKEN ?? '',
     watchIntervalMin: Math.max(1, Number(env.WATCH_INTERVAL_MIN ?? 15)),
     accounts,
-    vapidSubject: env.VAPID_SUBJECT ?? 'mailto:naklos@localhost',
+    vapidSubject,
     trustProxy: env.TRUST_PROXY === '1',
   }
 }

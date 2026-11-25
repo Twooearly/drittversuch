@@ -21,10 +21,14 @@ Drei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten), **Doppelt gemoppelt** (
 | --- | --- |
 | `vapid.json` | Schlüssel für Web Push |
 | `subscriptions.json` | Push-Adresse je Gerät und dessen Modulnummern – keine Noten, keine Namen |
-| `seen.json` | Hashes der Noten des Betreibers (zum Erkennen von Änderungen), keine Klartext-Noten |
-| `watch-owner/` | CIS-Sitzung des Betreibers |
+| `seen.json` | Je Modul des Betreibers ein Hash der Note (zum Erkennen von Änderungen). Weil es nur wenige mögliche Noten gibt, lässt er sich zurückrechnen. |
+| `watch-owner/` | Aktive CIS-Sitzung des Betreibers – damit kommt man ins CIS |
 
-Der Login des Betreibers steht in `.env`. Logins anderer Personen werden nie gespeichert; beim Abruf laufen sie und die
+`/data` ist also so vertraulich wie der CIS-Login des Betreibers: nicht in ungeschützte Backups legen.
+
+Der Login des Betreibers steht in `.env`. Das Passwort gehört in einfache Anführungszeichen (`CIS_PASS='…'`), damit Docker
+Compose Zeichen wie `$` nicht als Variable liest. `VAPID_SUBJECT` muss eine echte Kontaktadresse sein; mit einem Platzhalter
+lehnt Apple die Benachrichtigungen ab, deshalb startet der Server dann nicht. Logins anderer Personen werden nie gespeichert; beim Abruf laufen sie und die
 Noten durch den Arbeitsspeicher des Servers. Wer mitmacht, vertraut also dem Betreiber.
 
 ## Betrieb
