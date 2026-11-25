@@ -1,10 +1,12 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
+import { EyeIcon, EyeOffIcon, GearIcon, RefreshIcon } from '../components/icons'
+import { PULL_THRESHOLD, usePullToRefresh } from '../components/usePullToRefresh'
 import { ERROR_TEXT } from '../lib/api'
 import { tierOf } from '../lib/grades'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported, type PushResult } from '../lib/push'
-import { addTickets, useStore } from '../lib/store'
+import { update, useStore } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
-import { createDemoTicket, stackOrder } from '../lib/tickets'
+import { stackOrder } from '../lib/tickets'
 import type { Ticket } from '../lib/types'
 import { KIND_NAME } from './TicketScreen'
 
@@ -123,36 +125,71 @@ function Stack({ tickets }: { tickets: Ticket[] }) {
 }
 
 export function Home() {
-  const { tickets, creds } = useStore()
+  const { tickets, settings } = useStore()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const open = stackOrder(tickets)
   const done = tickets.filter((t) => t.done && !t.demo).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0))
+  const hidden = !!settings.hideGrades
 
-  const check = async () => {
+  const refresh = async () => {
+    if (busy) return
     setBusy(true)
     setNote('')
     try {
       const n = await sync()
-      setNote(n ? '' : 'Noch nichts Neues. Wir melden uns.')
+      setNote(n === 0 ? 'Noch nichts Neues.' : n === 1 ? 'Ein neues Los!' : `${n} neue Lose!`)
     } catch (e) {
       setNote(ERROR_TEXT[syncErrorKind(e)])
     }
     setBusy(false)
   }
+  const pull = usePullToRefresh(() => void refresh(), busy)
 
-  const demo = () => {
-    const t = createDemoTicket()
-    addTickets([t])
-    location.hash = `#/los/${t.id}`
-  }
+  // Hinweis nach dem Aktualisieren verschwindet von selbst
+  useEffect(() => {
+    if (!note) return
+    const t = setTimeout(() => setNote(''), 3500)
+    return () => clearTimeout(t)
+  }, [note])
 
   return (
     <div class="screen">
+      <div class={`pull-indicator ${pull > 0 ? 'is-dragging' : ''}`} style={{ height: `${busy ? 44 : pull * 0.6}px`, opacity: busy ? 1 : Math.min(1, pull / PULL_THRESHOLD) }} aria-hidden="true">
+        <span class={busy ? 'is-spinning' : ''} style={busy ? undefined : { transform: `rotate(${pull * 3}deg)` }}>
+          <RefreshIcon />
+        </span>
+      </div>
+
       <header class="flex items-center justify-between pb-4">
         <h1 class="logo font-display">NAKLOS</h1>
-        <a href="#/einstellungen" class="btn btn-ghost btn-sm px-2 text-white">Einstellungen</a>
+        <nav class="flex items-center gap-1 text-white">
+          <button
+            type="button"
+            class="icon-btn"
+            aria-pressed={hidden}
+            aria-label={hidden ? 'Noten zeigen' : 'Noten ausblenden'}
+            title={hidden ? 'Noten zeigen' : 'Noten ausblenden'}
+            onClick={() => update({ settings: { ...settings, hideGrades: !hidden } })}
+          >
+            {hidden ? <EyeOffIcon /> : <EyeIcon />}
+          </button>
+          <button type="button" class="icon-btn" aria-label="Aktualisieren" title="Aktualisieren" disabled={busy} onClick={refresh}>
+            <span class={busy ? 'is-spinning' : ''}>
+              <RefreshIcon />
+            </span>
+          </button>
+          <a href="#/einstellungen" class="icon-btn" aria-label="Einstellungen" title="Einstellungen">
+            <GearIcon />
+          </a>
+        </nav>
       </header>
+
+      {note && (
+        <p class="toast-note" aria-live="polite">
+          {note}
+        </p>
+      )}
 
       <ReLogin />
       <PushBanner />
@@ -169,22 +206,8 @@ export function Home() {
       ) : (
         <section class="panel text-center">
           <p class="font-display text-xl">Kein Los da</p>
-          <p class="mt-1 text-sm opacity-80">Sobald eine neue Note im CIS steht, bekommst du hier dein Rubbellos.</p>
+          <p class="mt-1 text-sm opacity-80">Sobald eine neue Note im CIS steht, bekommst du hier dein Rubbellos. Zum Nachsehen runterziehen.</p>
         </section>
-      )}
-
-      <div class="mt-5 grid grid-cols-2 gap-3">
-        <button type="button" class="btn btn-secondary" disabled={busy || !creds} onClick={check}>
-          {busy ? <span class="loading loading-spinner loading-sm" /> : 'Jetzt nachsehen'}
-        </button>
-        <button type="button" class="btn btn-neutral" onClick={demo}>
-          Probe-Los
-        </button>
-      </div>
-      {note && (
-        <p class="mt-3 text-center text-sm font-bold text-white" aria-live="polite">
-          {note}
-        </p>
       )}
 
       {done.length > 0 && (
@@ -194,7 +217,13 @@ export function Home() {
             {done.map((t) => (
               <li key={t.id}>
                 <a href={`#/los/${t.id}`} class="flex items-center gap-3 px-4 py-3">
-                  <span class={`grade-chip grade-${tierOf(t.value, t.status)} font-display`}>{t.label}</span>
+                  {hidden ? (
+                    <span class="grade-chip grade-hidden font-display" aria-label="Note ausgeblendet">
+                      ?
+                    </span>
+                  ) : (
+                    <span class={`grade-chip grade-${tierOf(t.value, t.status)} font-display`}>{t.label}</span>
+                  )}
                   <span class="min-w-0 flex-1">
                     <span class="block truncate font-bold">{t.title}</span>
                     <span class="block text-xs opacity-70">

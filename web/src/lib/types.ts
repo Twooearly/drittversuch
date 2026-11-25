@@ -52,4 +52,6 @@ export interface Creds {
 export interface Settings {
   sound: boolean
   haptics: boolean
+  /** Noten in der Übersicht ausblenden (z.B. wenn jemand mitschaut) */
+  hideGrades?: boolean
 }

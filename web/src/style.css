@@ -484,6 +484,64 @@ select {
 .grade-win { background: #9fd0ff; }
 .grade-small { background: #b6efc9; }
 .grade-niete { background: #d6d6da; }
+/* Ausgeblendet: keine Farbe, sonst verriete der Ton die Notenstufe */
+.grade-hidden {
+  background: #fff8e7;
+  color: #2a1a0a;
+  opacity: 0.8;
+}
+
+/* ───────── Kopfzeile und Aktualisieren ───────── */
+
+.icon-btn {
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #fff;
+  filter: drop-shadow(0 2px 0 rgba(42, 26, 10, 0.6));
+  transition: background-color 0.15s, transform 0.1s;
+}
+.icon-btn:active {
+  transform: scale(0.92);
+  background: rgba(255, 255, 255, 0.15);
+}
+.icon-btn[aria-pressed='true'] {
+  background: rgba(42, 26, 10, 0.35);
+}
+.icon-btn:disabled {
+  opacity: 1;
+}
+.pull-indicator {
+  display: flex;
+  overflow: hidden;
+  align-items: flex-end;
+  justify-content: center;
+  color: #fff;
+  transition: height 0.2s, opacity 0.2s;
+}
+/* Beim Ziehen folgt die Anzeige direkt dem Finger; animiert wird nur das Zurückschnappen */
+.pull-indicator.is-dragging {
+  transition: none;
+}
+.pull-indicator > span {
+  display: inline-flex;
+  padding-bottom: 0.5rem;
+}
+.is-spinning {
+  display: inline-flex;
+  animation: spin 0.8s linear infinite;
+}
+.toast-note {
+  margin: -0.25rem 0 0.75rem;
+  text-align: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  animation: fadein 0.25s both;
+}
 
 .fx-layer {
   position: fixed;
