@@ -1,7 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
-import os from 'node:os'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import path from 'node:path'
 import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
@@ -49,17 +48,17 @@ export async function buildApp(config: Config, push: Push): Promise<FastifyInsta
     const user = text(body.user, 100)
     const pass = text(body.pass, 300)
     if (!user || !pass) return reply.code(400).send({ error: 'input' })
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'naklos-'))
-    try {
-      const modules = await fetchGrades(config.nakBin, { user, pass }, dir)
-      reply.header('cache-control', 'no-store')
-      return { modules }
-    } catch (e) {
-      const login = e instanceof NakError && e.kind === 'login'
-      return reply.code(login ? 401 : 502).send({ error: login ? 'login' : 'cis' })
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
+    await mkdir(config.relayDir, { recursive: true, mode: 0o700 })
+    const dir = await mkdtemp(path.join(config.relayDir, 's-'))
+    // Erst aufräumen, dann antworten: reply.send() im catch würde sonst vor dem Löschen rausgehen
+    const result = await fetchGrades(config.nakBin, { user, pass }, dir).then(
+      (modules) => ({ modules }),
+      (e: unknown) => ({ error: e instanceof NakError && e.kind === 'login' ? ('login' as const) : ('cis' as const) }),
+    )
+    await rm(dir, { recursive: true, force: true })
+    if ('error' in result) return reply.code(result.error === 'login' ? 401 : 502).send(result)
+    reply.header('cache-control', 'no-store')
+    return result
   })
 
   app.post('/api/subscribe', { preHandler: invited, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {

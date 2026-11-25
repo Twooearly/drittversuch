@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks'
 import { SCALE } from '../lib/grades'
-import { disablePush, enablePush, pushSupported } from '../lib/push'
+import { disablePush, enablePush, pushProblem, pushSupported } from '../lib/push'
 import { addTickets, update, useStore, wipe } from '../lib/store'
 import { createDemoTicket } from '../lib/tickets'
 import type { TicketKind } from '../lib/types'
@@ -17,7 +17,7 @@ export function Settings() {
     setPushNote('')
     if (pushEndpoint) return disablePush()
     const result = await enablePush()
-    if (result !== 'ok') setPushNote(result === 'denied' ? 'In den Handy-Einstellungen blockiert.' : 'Hier nicht möglich.')
+    if (result !== 'ok') setPushNote(pushProblem(result))
   }
 
   const demo = () => {

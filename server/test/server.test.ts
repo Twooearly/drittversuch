@@ -25,7 +25,7 @@ async function setup() {
   })
   await push.init()
   const config: Config = {
-    port: 0, host: '127.0.0.1', dataDir, webDir: path.join(dataDir, 'none'), nakBin: fakeNak, inviteCode: 'geheim', adminToken: 'admin',
+    port: 0, host: '127.0.0.1', dataDir, relayDir: path.join(dataDir, 'relay'), webDir: path.join(dataDir, 'none'), nakBin: fakeNak, inviteCode: 'geheim', adminToken: 'admin',
     watchIntervalMin: 15, accounts: [], vapidSubject: 'mailto:test@example.org', trustProxy: false,
   }
   process.env.LOG_LEVEL = 'silent'
@@ -36,8 +36,7 @@ async function setup() {
 const sub = (name: string) => ({ endpoint: `https://push.example/${name}`, keys: { p256dh: 'p', auth: 'a' } })
 
 test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf', async () => {
-  const { app } = await setup()
-  const before = (await readdir(os.tmpdir())).filter((f) => f.startsWith('naklos-') && !f.startsWith('naklos-test-'))
+  const { app, config } = await setup()
 
   const denied = await app.inject({ method: 'POST', url: '/api/grades', payload: { user: 'u', pass: 'p' } })
   assert.equal(denied.statusCode, 403)
@@ -55,8 +54,7 @@ test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf'
   const down = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-naklos-code': 'geheim' }, payload: { user: 'u', pass: 'kaputt' } })
   assert.equal(down.statusCode, 502)
 
-  const after = (await readdir(os.tmpdir())).filter((f) => f.startsWith('naklos-') && !f.startsWith('naklos-test-'))
-  assert.deepEqual(after, before)
+  assert.deepEqual(await readdir(config.relayDir), [], 'kein Sitzungsordner bleibt liegen')
   await app.close()
 })
 

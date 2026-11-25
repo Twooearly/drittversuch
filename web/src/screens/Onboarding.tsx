@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { ApiError, ERROR_TEXT, checkCode } from '../lib/api'
-import { enablePush, isIOS, isStandalone, pushSupported } from '../lib/push'
+import { enablePush, isIOS, isStandalone, pushProblem, pushSupported } from '../lib/push'
 import { addTickets, getState, update } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
 import { createDemoTicket } from '../lib/tickets'
@@ -109,6 +109,11 @@ export function Onboarding() {
               autocomplete="off"
               required
             />
+            {error && (
+              <p class="mt-3 text-sm font-bold text-error" role="alert">
+                {error}
+              </p>
+            )}
             <button class="btn btn-primary mt-4 w-full" disabled={busy}>
               {busy ? <span class="loading loading-spinner loading-sm" /> : 'Weiter'}
             </button>
@@ -140,6 +145,11 @@ export function Onboarding() {
               autocomplete="current-password"
               required
             />
+            {error && (
+              <p class="mt-3 text-sm font-bold text-error" role="alert">
+                {error}
+              </p>
+            )}
             <button class="btn btn-primary mt-4 w-full" disabled={busy}>
               {busy ? <span class="loading loading-spinner loading-sm" /> : 'Anmelden'}
             </button>
@@ -165,6 +175,11 @@ export function Onboarding() {
                 Naklos installieren
               </button>
             )}
+            {error && (
+              <p class="mt-3 text-sm font-bold text-error" role="alert">
+                {error}
+              </p>
+            )}
             {pushSupported() ? (
               <button
                 type="button"
@@ -174,7 +189,7 @@ export function Onboarding() {
                   run(async () => {
                     const result = await enablePush()
                     if (result === 'ok') setStep('demo')
-                    else setError(result === 'denied' ? 'Benachrichtigungen sind blockiert. Du kannst sie später einschalten.' : 'Das hat nicht geklappt. Du kannst es später nochmal versuchen.')
+                    else setError(pushProblem(result))
                   })
                 }
               >
@@ -197,12 +212,6 @@ export function Onboarding() {
               Probe-Los rubbeln
             </button>
           </>
-        )}
-
-        {error && (
-          <p class="alert alert-error mt-4 text-sm" role="alert">
-            {error}
-          </p>
         )}
       </div>
     </div>

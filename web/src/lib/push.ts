@@ -23,16 +23,35 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 
 export type PushResult = 'ok' | 'denied' | 'unsupported' | 'error'
 
+/** Text, wenn das Einschalten nicht geklappt hat */
+export function pushProblem(result: Exclude<PushResult, 'ok'>): string {
+  if (result === 'denied') return 'Benachrichtigungen sind blockiert. Erlaube sie in den Browser- bzw. Handy-Einstellungen.'
+  if (result === 'unsupported' && import.meta.env.DEV) return 'Im Dev-Modus gibt es keine Benachrichtigungen – erst im gebauten Stand.'
+  if (result === 'unsupported') return 'Hier sind keine Benachrichtigungen möglich.'
+  return 'Das hat nicht geklappt. Versuch es nochmal.'
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))])
+}
+
+/** Service Worker holen, ohne ewig zu warten: ohne Registrierung (z. B. im Dev-Modus) löst `ready` nie auf */
+async function registration(): Promise<ServiceWorkerRegistration | null> {
+  if (!(await navigator.serviceWorker.getRegistration())) return null
+  return withTimeout(navigator.serviceWorker.ready, 10_000)
+}
+
 export async function enablePush(): Promise<PushResult> {
   if (!pushSupported()) return 'unsupported'
   try {
     const permission = await Notification.requestPermission()
     if (permission !== 'granted') return 'denied'
-    const reg = await navigator.serviceWorker.ready
+    const reg = await registration()
+    if (!reg) return 'unsupported'
     const { vapidPublicKey } = await getConfig()
     const sub =
       (await reg.pushManager.getSubscription()) ??
-      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapidPublicKey) }))
+      (await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapidPublicKey) }), 20_000))
     const { modules, code } = getState()
     await saveSubscription(sub.toJSON(), modules, code)
     update({ pushEndpoint: sub.endpoint })
@@ -46,7 +65,8 @@ export async function enablePush(): Promise<PushResult> {
 export async function refreshSubscription(): Promise<void> {
   if (!pushSupported() || !getState().pushEndpoint) return
   try {
-    const reg = await navigator.serviceWorker.ready
+    const reg = await registration()
+    if (!reg) return
     const sub = await reg.pushManager.getSubscription()
     if (!sub) {
       update({ pushEndpoint: null })
@@ -64,8 +84,8 @@ export async function disablePush(): Promise<void> {
   const { pushEndpoint, code } = getState()
   try {
     if (pushSupported()) {
-      const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.getSubscription()
+      const reg = await registration()
+      const sub = await reg?.pushManager.getSubscription()
       await sub?.unsubscribe()
     }
     if (pushEndpoint) await deleteSubscription(pushEndpoint, code)

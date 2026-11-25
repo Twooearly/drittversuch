@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import { ERROR_TEXT } from '../lib/api'
 import { tierOf } from '../lib/grades'
-import { enablePush, isIOS, isStandalone, pushSupported } from '../lib/push'
+import { enablePush, isIOS, isStandalone, pushProblem, pushSupported, type PushResult } from '../lib/push'
 import { addTickets, useStore } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
 import { createDemoTicket } from '../lib/tickets'
@@ -14,7 +14,7 @@ function when(ts?: number): string {
 
 function PushBanner() {
   const { pushEndpoint } = useStore()
-  const [state, setState] = useState<'idle' | 'busy' | 'denied' | 'error'>('idle')
+  const [state, setState] = useState<'idle' | 'busy' | Exclude<PushResult, 'ok'>>('idle')
   if (pushEndpoint) return null
 
   if (!pushSupported()) {
@@ -31,11 +31,7 @@ function PushBanner() {
   return (
     <div class="alert mb-4 flex-col items-stretch gap-2 text-sm sm:flex-row sm:items-center">
       <span>
-        {state === 'denied'
-          ? 'Benachrichtigungen sind blockiert. Erlaube sie in den Einstellungen deines Handys.'
-          : state === 'error'
-            ? 'Das hat nicht geklappt. Versuch es nochmal.'
-            : 'Lass dich benachrichtigen, sobald ein neues Los da ist.'}
+        {state === 'idle' || state === 'busy' ? 'Lass dich benachrichtigen, sobald ein neues Los da ist.' : pushProblem(state)}
       </span>
       <button
         type="button"
@@ -44,7 +40,7 @@ function PushBanner() {
         onClick={async () => {
           setState('busy')
           const result = await enablePush()
-          setState(result === 'ok' ? 'idle' : result === 'denied' ? 'denied' : 'error')
+          setState(result === 'ok' ? 'idle' : result)
         }}
       >
         {state === 'busy' ? <span class="loading loading-spinner loading-xs" /> : 'Einschalten'}

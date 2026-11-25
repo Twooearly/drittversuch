@@ -1,3 +1,4 @@
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -15,6 +16,8 @@ export interface Config {
   port: number
   host: string
   dataDir: string
+  /** Hier entstehen die kurzlebigen Sitzungsordner des Relays (je Abruf einer, danach gelöscht) */
+  relayDir: string
   webDir: string
   nakBin: string
   inviteCode: string
@@ -34,6 +37,7 @@ export function loadConfig(): Config {
     port: Number(env.PORT ?? 8787),
     host: env.HOST ?? '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR ?? path.join(here, '../data')),
+    relayDir: path.resolve(env.RELAY_DIR ?? path.join(os.tmpdir(), 'naklos-relay')),
     webDir: path.resolve(env.WEB_DIR ?? path.join(here, '../../web/dist')),
     nakBin: env.NAK_BIN ?? 'nak',
     inviteCode,
