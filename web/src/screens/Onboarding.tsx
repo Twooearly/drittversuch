@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { ApiError, ERROR_TEXT, checkCode } from '../lib/api'
+import { CheckIcon, CopyIcon } from '../components/icons'
 import { LOGIN_EXAMPLE, isValidLogin, normalizeLogin } from '../lib/login'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported } from '../lib/push'
 import { addTickets, getState, update } from '../lib/store'
@@ -32,14 +33,12 @@ function CopyCode({ code }: { code: string }) {
     }
   }
   return (
-    <div class="mt-2 flex items-center gap-2">
-      <code id="invite-code" class="flex-1 rounded-lg border-2 border-base-300 bg-base-200 px-3 py-2 font-mono text-base font-bold select-all">
+    <button type="button" class={`copy-chip mt-2 ${copied ? 'is-copied' : ''}`} onClick={copy} aria-label={copied ? 'Code kopiert' : 'Code kopieren'}>
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      <span id="invite-code" class="font-mono">
         {code}
-      </code>
-      <button type="button" class="btn btn-primary btn-sm min-w-24" onClick={copy}>
-        {copied ? 'Kopiert ✓' : 'Kopieren'}
-      </button>
-    </div>
+      </span>
+    </button>
   )
 }
 

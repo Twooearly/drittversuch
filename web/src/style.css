@@ -504,6 +504,24 @@ select {
   filter: drop-shadow(0 2px 0 rgba(42, 26, 10, 0.6));
   transition: background-color 0.15s, transform 0.1s;
 }
+.copy-chip.is-copied svg {
+  color: #12924a;
+}
+.copy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem 0.35rem 0.7rem;
+  border: 2px solid #2a1a0a;
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #2a1a0a;
+  transition: transform 0.1s;
+}
+.copy-chip:active {
+  transform: scale(0.96);
+}
 .icon-btn-lg {
   width: 3rem;
   height: 3rem;
