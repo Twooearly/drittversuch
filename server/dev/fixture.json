@@ -1,0 +1,13 @@
+{
+  "overview": {
+    "student": "Erika Beispiel",
+    "modules": [
+      { "module_nr": "I101", "title": "Einführung in die Informatik", "grade": "1,7", "grade_value": 1.7, "attempt": 1, "status": "bestanden", "credits": "5" },
+      { "module_nr": "I102", "title": "Mathematik I", "grade": "5,0", "grade_value": 5.0, "attempt": 1, "status": "nicht bestanden", "credits": "5" },
+      { "module_nr": "I151", "title": "Rechnernetze", "grade": "", "status": "offen", "credits": "5" },
+      { "module_nr": "I152", "title": "Datenbanken", "grade": "", "status": "offen", "credits": "5" }
+    ],
+    "average": "1,7"
+  },
+  "stats": {}
+}

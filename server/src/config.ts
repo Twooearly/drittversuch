@@ -1,0 +1,46 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const env = process.env
+const production = env.NODE_ENV === 'production'
+
+export interface Account {
+  id: string
+  user: string
+  pass: string
+}
+
+export interface Config {
+  port: number
+  host: string
+  dataDir: string
+  webDir: string
+  nakBin: string
+  inviteCode: string
+  adminToken: string
+  watchIntervalMin: number
+  /** Watcher-Accounts. V1: nur der Betreiber; Helfer für Wahlmodule kämen hier dazu. */
+  accounts: Account[]
+  vapidSubject: string
+  trustProxy: boolean
+}
+
+export function loadConfig(): Config {
+  const inviteCode = env.INVITE_CODE ?? (production ? '' : 'dev')
+  if (!inviteCode) throw new Error('INVITE_CODE fehlt: ohne Code wäre der Relay ein offener CIS-Zugang.')
+  const accounts: Account[] = env.CIS_USER && env.CIS_PASS ? [{ id: 'owner', user: env.CIS_USER, pass: env.CIS_PASS }] : []
+  return {
+    port: Number(env.PORT ?? 8787),
+    host: env.HOST ?? '127.0.0.1',
+    dataDir: path.resolve(env.DATA_DIR ?? path.join(here, '../data')),
+    webDir: path.resolve(env.WEB_DIR ?? path.join(here, '../../web/dist')),
+    nakBin: env.NAK_BIN ?? 'nak',
+    inviteCode,
+    adminToken: env.ADMIN_TOKEN ?? '',
+    watchIntervalMin: Math.max(1, Number(env.WATCH_INTERVAL_MIN ?? 15)),
+    accounts,
+    vapidSubject: env.VAPID_SUBJECT ?? 'mailto:naklos@localhost',
+    trustProxy: env.TRUST_PROXY === '1',
+  }
+}

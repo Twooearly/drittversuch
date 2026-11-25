@@ -1,0 +1,99 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
+import type { Account } from './config.ts'
+import type { NakModule } from './nak.ts'
+import type { PushPayload } from './push.ts'
+import { readJson, writeJson } from './store.ts'
+
+interface SeenState {
+  salt: string
+  /** je Account: Modulnummer → Hash aus Note und Versuch. Notenwerte stehen hier nie im Klartext. */
+  accounts: Record<string, Record<string, string>>
+}
+
+export interface WatcherDeps {
+  dataDir: string
+  accounts: Account[]
+  fetch: (account: Account, sessionDir: string) => Promise<NakModule[]>
+  notify: (payload: PushPayload) => Promise<number>
+  log: (message: string) => void
+}
+
+function normalize(m: NakModule): string {
+  const numeric = typeof m.grade_value === 'number' ? m.grade_value.toFixed(1) : m.grade.replace(/\(.*?\)/g, '').trim().toLowerCase()
+  return `${numeric}|${m.attempt ?? 1}`
+}
+
+export class Watcher {
+  private file: string
+  private timer: NodeJS.Timeout | null = null
+  private busy = false
+  private deps: WatcherDeps
+
+  constructor(deps: WatcherDeps) {
+    this.deps = deps
+    this.file = path.join(deps.dataDir, 'seen.json')
+  }
+
+  start(intervalMin: number): void {
+    if (!this.deps.accounts.length) {
+      this.deps.log('Watcher aus: CIS_USER/CIS_PASS nicht gesetzt.')
+      return
+    }
+    const loop = () => {
+      // etwas Streuung, damit das CIS keinen festen Takt sieht
+      const wait = intervalMin * 60_000 * (0.9 + Math.random() * 0.2)
+      this.timer = setTimeout(() => void this.tick().finally(loop), wait)
+    }
+    void this.tick().finally(loop)
+  }
+
+  stop(): void {
+    if (this.timer) clearTimeout(this.timer)
+  }
+
+  /** Ein Durchlauf über alle Accounts. Gibt die gemeldeten Module zurück. */
+  async tick(): Promise<string[]> {
+    if (this.busy) return []
+    this.busy = true
+    const announced: string[] = []
+    try {
+      const state = await readJson<SeenState>(this.file, { salt: randomBytes(16).toString('hex'), accounts: {} })
+      // Was ein Account schon gemeldet hat, meldet ein zweiter nicht nochmal
+      const everSeen = new Set(Object.values(state.accounts).flatMap((a) => Object.entries(a).map(([nr, h]) => `${nr}:${h}`)))
+
+      for (const account of this.deps.accounts) {
+        const sessionDir = path.join(this.deps.dataDir, `watch-${account.id}`)
+        await mkdir(sessionDir, { recursive: true, mode: 0o700 })
+        let modules: NakModule[]
+        try {
+          modules = await this.deps.fetch(account, sessionDir)
+        } catch (e) {
+          this.deps.log(`Watcher ${account.id}: ${(e as Error).message}`)
+          continue
+        }
+        const baseline = !(account.id in state.accounts)
+        const seen = (state.accounts[account.id] ??= {})
+        for (const m of modules) {
+          if (!m.grade.trim() || !m.module_nr) continue
+          const hash = createHash('sha256').update(`${state.salt}|${m.module_nr}|${normalize(m)}`).digest('hex').slice(0, 32)
+          if (seen[m.module_nr] === hash) continue
+          seen[m.module_nr] = hash
+          const key = `${m.module_nr}:${hash}`
+          // Erster Lauf eines Accounts legt nur die Ausgangslage fest
+          if (baseline || everSeen.has(key)) continue
+          everSeen.add(key)
+          const sent = await this.deps.notify({ type: 'new-ticket', module_nr: m.module_nr, title: m.title })
+          this.deps.log(`Neue Note in ${m.module_nr}: ${sent} Benachrichtigung(en) verschickt.`)
+          announced.push(m.module_nr)
+        }
+        if (baseline) this.deps.log(`Watcher ${account.id}: Ausgangslage mit ${Object.keys(seen).length} Noten gespeichert.`)
+      }
+      await writeJson(this.file, state)
+    } finally {
+      this.busy = false
+    }
+    return announced
+  }
+}

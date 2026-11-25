@@ -1,0 +1,15 @@
+services:
+  naklos:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TRUST_PROXY: "1"
+    ports:
+      # Nur lokal erreichbar – davor gehört ein Reverse Proxy mit HTTPS
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - naklos-data:/data
+
+volumes:
+  naklos-data:

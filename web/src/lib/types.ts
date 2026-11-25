@@ -1,0 +1,51 @@
+export interface ApiModule {
+  module_nr: string
+  title: string
+  grade: string
+  grade_value?: number | null
+  attempt?: number
+  status: string
+  credits?: string
+  entry_date?: string
+}
+
+export type TicketKind = 'grid3' | 'pair' | 'slot'
+export type Tier = 'jackpot' | 'win' | 'small' | 'niete'
+
+export interface Ticket {
+  id: string
+  /** Modul + Versuch + Note – verhindert doppelte Lose */
+  key: string
+  moduleNr: string
+  title: string
+  /** Was auf dem Los steht: "1,3" oder ein Symbol */
+  label: string
+  gradeText: string
+  value: number | null
+  status: string
+  credits: string
+  attempt: number
+  kind: TicketKind
+  seed: number
+  serial: string
+  /** Felder für grid3 (9) und pair (6) */
+  cells: string[]
+  /** Walzen-Ergebnisse je Zug für slot */
+  pulls: string[][]
+  revealed: boolean[]
+  pullsDone: number
+  done: boolean
+  createdAt: number
+  doneAt?: number
+  demo?: boolean
+}
+
+export interface Creds {
+  user: string
+  pass: string
+}
+
+export interface Settings {
+  sound: boolean
+  haptics: boolean
+}

@@ -1,0 +1,148 @@
+import { SCALE, SYMBOL_FAIL, SYMBOL_PASS, attemptOf, gradeKey, labelOf, numericValue } from './grades'
+import { randomSeed, rng } from './rng'
+import type { ApiModule, Ticket, TicketKind } from './types'
+
+const SYMBOLS = ['★', '♣', '♦', '♥', '7', '☘'] as const
+const KINDS: TicketKind[] = ['grid3', 'pair', 'slot']
+
+/** Nachbarpaare im 3x3-Raster (waagerecht und senkrecht) */
+const ADJACENT_3X3: [number, number][] = [
+  [0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8],
+  [0, 3], [3, 6], [1, 4], [4, 7], [2, 5], [5, 8],
+]
+
+type Rng = ReturnType<typeof rng>
+
+function isNumeric(label: string): boolean {
+  return (SCALE as readonly string[]).includes(label)
+}
+
+/** Eine bessere Note in der Nähe – der Beinahe-Treffer, der wehtut */
+function teaser(real: string, r: Rng): string {
+  const i = SCALE.indexOf(real as (typeof SCALE)[number])
+  if (i <= 0) return SCALE[1]
+  const from = Math.max(0, i - 3)
+  return SCALE[from + r.int(i - from)]
+}
+
+function neighbour(label: string, r: Rng): string {
+  const i = SCALE.indexOf(label as (typeof SCALE)[number])
+  const options = [SCALE[i - 1], SCALE[i + 1]].filter(Boolean)
+  return r.pick(options)
+}
+
+function distinctDecoys(exclude: string[], n: number, r: Rng, pool: readonly string[]): string[] {
+  return r.shuffle(pool.filter((g) => !exclude.includes(g))).slice(0, n)
+}
+
+export function buildGrid3(real: string, r: Rng): string[] {
+  const pool: readonly string[] = isNumeric(real) ? SCALE : [...SYMBOLS, SYMBOL_PASS, SYMBOL_FAIL]
+  const near = isNumeric(real) ? teaser(real, r) : distinctDecoys([real], 1, r, pool)[0]
+  const [pairB, single1, single2] = distinctDecoys([real, near], 3, r, pool)
+  const cells: string[] = new Array(9).fill('')
+  const [a, b] = r.pick(ADJACENT_3X3)
+  cells[a] = near
+  cells[b] = near
+  const rest = r.shuffle([real, real, real, pairB, pairB, single1, single2])
+  for (let i = 0; i < 9; i++) if (!cells[i]) cells[i] = rest.pop()!
+  return cells
+}
+
+export function buildPair(real: string, r: Rng): string[] {
+  if (!isNumeric(real)) {
+    return r.shuffle([real, real, ...distinctDecoys([real], 4, r, SYMBOLS)])
+  }
+  const i = SCALE.indexOf(real as (typeof SCALE)[number])
+  const close = [SCALE[i - 1], SCALE[i + 1]].filter(Boolean) as string[]
+  const others = distinctDecoys([real, ...close], 4 - close.length, r, SCALE)
+  return r.shuffle([real, real, ...close, ...others])
+}
+
+/**
+ * Ergebnisse je Zug. Nur der letzte Zug zeigt drei Gleiche. Davor wechseln sich Beinahe-Treffer
+ * mit beliebigen Noten und Züge ohne jedes Paar ab – die echte Note taucht vorher nur manchmal auf,
+ * damit man sie nicht aus dem Verlauf ablesen kann.
+ */
+export function buildPulls(real: string, r: Rng): string[][] {
+  const count = 2 + r.int(4) // 2–5 Züge
+  const pulls: string[][] = []
+  let lastPair = ''
+  for (let k = 0; k < count - 1; k++) {
+    if (r.next() < 0.3) {
+      pulls.push(r.shuffle(SCALE).slice(0, 3))
+      lastPair = ''
+      continue
+    }
+    const candidates = SCALE.filter((g) => g !== lastPair && g !== real)
+    const a = lastPair !== real && r.next() < 0.22 ? real : r.pick(candidates)
+    const b = r.next() < 0.6 ? neighbour(a, r) : r.pick(SCALE.filter((g) => g !== a))
+    const miss = [a, a, b]
+    pulls.push(r.next() < 0.6 ? miss : r.shuffle(miss))
+    lastPair = a
+  }
+  pulls.push([real, real, real])
+  return pulls
+}
+
+export interface TicketOptions {
+  kind?: TicketKind
+  seed?: number
+  demo?: boolean
+  now?: number
+}
+
+export function createTicket(m: ApiModule, opts: TicketOptions = {}): Ticket {
+  const seed = opts.seed ?? randomSeed()
+  const r = rng(seed)
+  const label = labelOf(m)
+  const numeric = isNumeric(label)
+  // Der Bandit braucht eine Notenskala; Symbol-Noten bekommen ein Paar-Los
+  const kind: TicketKind = opts.kind ?? (numeric ? r.pick(KINDS) : 'pair')
+  const cells = kind === 'grid3' ? buildGrid3(label, r) : kind === 'pair' ? buildPair(label, r) : []
+  const pulls = kind === 'slot' ? buildPulls(numeric ? label : SCALE[0], r) : []
+  const serial = `NAK-${String(seed % 1000000).padStart(6, '0')}-${String(r.int(100)).padStart(2, '0')}`
+  return {
+    id: `${seed.toString(36)}-${(opts.now ?? Date.now()).toString(36)}`,
+    key: gradeKey(m),
+    moduleNr: m.module_nr,
+    title: m.title,
+    label,
+    gradeText: m.grade,
+    value: numericValue(m),
+    status: m.status,
+    credits: m.credits ?? '',
+    attempt: attemptOf(m),
+    kind,
+    seed,
+    serial,
+    cells,
+    pulls,
+    revealed: cells.map(() => false),
+    pullsDone: 0,
+    done: false,
+    createdAt: opts.now ?? Date.now(),
+    demo: opts.demo,
+  }
+}
+
+const DEMO_MODULES = ['Angewandte Glückstheorie', 'Rubbelkunde I', 'Statistik des Zufalls', 'Losrecht & Ethik']
+
+export function createDemoTicket(kind?: TicketKind, grade?: string): Ticket {
+  const seed = randomSeed()
+  // eigener Zufall für Note und Titel: derselbe Seed bestimmt sonst auch die Los-Art, und beides hinge zusammen
+  const r = rng(randomSeed())
+  const g = grade ?? r.pick(SCALE)
+  const value = Number(g.replace(',', '.'))
+  return createTicket(
+    {
+      module_nr: `DEMO${r.int(900) + 100}`,
+      title: r.pick(DEMO_MODULES),
+      grade: g,
+      grade_value: value,
+      attempt: 1,
+      status: value > 4 ? 'nicht bestanden' : 'bestanden',
+      credits: '5',
+    },
+    { kind, seed, demo: true },
+  )
+}

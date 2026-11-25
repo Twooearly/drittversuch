@@ -1,0 +1,107 @@
+import { timingSafeEqual } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import rateLimit from '@fastify/rate-limit'
+import fastifyStatic from '@fastify/static'
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
+import type { Config } from './config.ts'
+import { NakError, fetchGrades } from './nak.ts'
+import type { Push } from './push.ts'
+
+function same(a: string, b: string): boolean {
+  const x = Buffer.from(a)
+  const y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
+const text = (v: unknown, max: number): string | null => (typeof v === 'string' && v.length > 0 && v.length <= max ? v : null)
+
+export async function buildApp(config: Config, push: Push): Promise<FastifyInstance> {
+  const app = Fastify({
+    trustProxy: config.trustProxy,
+    bodyLimit: 64 * 1024,
+    // Protokolliert werden nur Methode, Pfad und Status – nie Inhalte oder Header
+    logger: {
+      level: process.env.LOG_LEVEL ?? 'info',
+      serializers: {
+        req: (req) => ({ method: req.method, url: req.url.split('?')[0] }),
+        res: (res) => ({ status: res.statusCode }),
+      },
+    },
+  })
+
+  await app.register(rateLimit, { global: false })
+
+  const invited = async (req: FastifyRequest, reply: FastifyReply) => {
+    const code = req.headers['x-naklos-code']
+    if (typeof code !== 'string' || !same(code, config.inviteCode)) return reply.code(403).send({ error: 'code' })
+  }
+
+  app.get('/api/config', async () => ({ vapidPublicKey: push.publicKey }))
+
+  app.post('/api/code', { preHandler: invited, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (_req, reply) => reply.code(204).send())
+
+  // Relay: Login rein, Noten raus. Der Sitzungsordner lebt nur für diesen einen Abruf.
+  app.post('/api/grades', { preHandler: invited, config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const user = text(body.user, 100)
+    const pass = text(body.pass, 300)
+    if (!user || !pass) return reply.code(400).send({ error: 'input' })
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'naklos-'))
+    try {
+      const modules = await fetchGrades(config.nakBin, { user, pass }, dir)
+      reply.header('cache-control', 'no-store')
+      return { modules }
+    } catch (e) {
+      const login = e instanceof NakError && e.kind === 'login'
+      return reply.code(login ? 401 : 502).send({ error: login ? 'login' : 'cis' })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  app.post('/api/subscribe', { preHandler: invited, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { subscription?: { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }; modules?: unknown }
+    const endpoint = text(body.subscription?.endpoint, 2000)
+    const p256dh = text(body.subscription?.keys?.p256dh, 200)
+    const auth = text(body.subscription?.keys?.auth, 200)
+    if (!endpoint || !p256dh || !auth || !/^https:\/\//.test(endpoint)) return reply.code(400).send({ error: 'input' })
+    const modules = Array.isArray(body.modules) ? body.modules.filter((m): m is string => typeof m === 'string' && m.length <= 40).slice(0, 300) : []
+    await push.add({ endpoint, keys: { p256dh, auth } }, modules)
+    return reply.code(204).send()
+  })
+
+  app.delete('/api/subscribe', { preHandler: invited }, async (req, reply) => {
+    const endpoint = text((req.body as { endpoint?: unknown } | undefined)?.endpoint, 2000)
+    if (endpoint) await push.remove(endpoint)
+    return reply.code(204).send()
+  })
+
+  // Zum Ausprobieren: Benachrichtigung an alle Geräte (nur mit ADMIN_TOKEN)
+  app.post('/api/admin/test-push', async (req, reply) => {
+    const token = String(req.headers.authorization ?? '').replace(/^Bearer /, '')
+    if (!config.adminToken || !same(token, config.adminToken)) return reply.code(403).send({ error: 'admin' })
+    const body = (req.body ?? {}) as { module_nr?: unknown; title?: unknown }
+    const sent = await push.notify(
+      { type: 'new-ticket', module_nr: text(body.module_nr, 40) ?? 'TEST', title: text(body.title, 200) ?? 'Testmodul' },
+      body.module_nr === undefined,
+    )
+    return { sent, subscriptions: push.count }
+  })
+
+  app.get('/api/health', async () => ({ ok: true }))
+
+  if (existsSync(config.webDir)) {
+    await app.register(fastifyStatic, {
+      root: config.webDir,
+      setHeaders(res, file) {
+        // Gehashte Dateien dürfen ewig im Cache liegen, alles andere wird jedes Mal geprüft
+        res.header('cache-control', file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache')
+      },
+    })
+  }
+
+  return app
+}

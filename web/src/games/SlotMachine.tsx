@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { SCALE } from '../lib/grades'
+import type { Ticket } from '../lib/types'
+import { sfx } from '../scratch/audio'
+import { buzz } from '../scratch/haptics'
+
+interface Props {
+  ticket: Ticket
+  onProgress: (pullsDone: number) => void
+  onWin: () => void
+}
+
+/** Zufällige Note, die weder der Nachbarin davor noch der danach gleicht: nie zweimal dasselbe hintereinander */
+function other(before: string, after: string): string {
+  const pool = SCALE.filter((g) => g !== before && g !== after)
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
+const MISS_TEXT = ['Knapp daneben!', 'Fast …', 'So nah dran!', 'Nochmal ziehen!']
+const LEVER_TRAVEL = 96
+
+/** Einarmiger Bandit: ziehen, bis drei Gleiche stehen. Die Ergebnisse stehen im Los fest. */
+export function SlotMachine({ ticket, onProgress, onWin }: Props) {
+  const reels = useRef<(HTMLDivElement | null)[]>([])
+  const knob = useRef<HTMLButtonElement>(null)
+  const pulls = useRef(ticket.pullsDone)
+  const [spinning, setSpinning] = useState(false)
+  const [message, setMessage] = useState(ticket.pullsDone ? 'Nochmal ziehen!' : 'Zieh den Hebel!')
+  const [shake, setShake] = useState(false)
+  const [won, setWon] = useState(false)
+  const timers = useRef<number[]>([])
+
+  const showing = (): string[] => (pulls.current > 0 ? ticket.pulls[pulls.current - 1] : ['?', '?', '?'])
+
+  useEffect(() => {
+    showing().forEach((label, i) => setStrip(i, [label]))
+    return () => timers.current.forEach(clearTimeout)
+  }, [ticket.id])
+
+  function setStrip(i: number, labels: string[]): void {
+    const el = reels.current[i]
+    if (!el) return
+    el.replaceChildren(
+      ...labels.map((l) => {
+        const d = document.createElement('div')
+        d.className = 'reel-cell'
+        d.textContent = l
+        return d
+      }),
+    )
+  }
+
+  function pull(): void {
+    if (spinning || won || pulls.current >= ticket.pulls.length) return
+    const index = pulls.current
+    const target = ticket.pulls[index]
+    const from = showing()
+    const isLast = index === ticket.pulls.length - 1
+    // Stehen die ersten beiden Walzen gleich, lässt sich die dritte quälend Zeit – egal ob es am Ende passt
+    const tense = target[0] === target[1]
+    setSpinning(true)
+    setMessage('')
+    sfx.lever()
+    buzz(25)
+
+    const ticker = window.setInterval(() => sfx.tick(), 75)
+    let stopped = 0
+
+    target.forEach((label, i) => {
+      const el = reels.current[i]!
+      const strip = [from[i]]
+      const length = 17 + i * 8
+      for (let n = 0; n < length; n++) strip.push(other(strip[strip.length - 1], n === length - 1 ? label : ''))
+      // kurz vor dem Halt zieht die Hoffnung noch einmal vorbei – sofern sie nicht selbst das Ergebnis ist
+      if (tense && i === 2 && target[0] !== label && strip[strip.length - 2] !== target[0]) strip[strip.length - 1] = target[0]
+      strip.push(label)
+      setStrip(i, strip)
+      const cell = el.firstElementChild!.getBoundingClientRect().height
+      const duration = 1100 + i * 650 + (tense && i === 2 ? 1500 : 0)
+      const anim = el.animate(
+        [{ transform: 'translateY(0)' }, { transform: `translateY(${-(strip.length - 1) * cell}px)` }],
+        { duration, easing: tense && i === 2 ? 'cubic-bezier(.1,.75,.12,1)' : 'cubic-bezier(.15,.7,.25,1)', fill: 'forwards' },
+      )
+      anim.onfinish = () => {
+        setStrip(i, [label])
+        anim.cancel()
+        sfx.thunk()
+        buzz(18)
+        el.parentElement?.animate([{ transform: 'translateY(5px)' }, { transform: 'translateY(0)' }], { duration: 160, easing: 'ease-out' })
+        if (++stopped === 3) {
+          clearInterval(ticker)
+          finish(isLast)
+        }
+      }
+    })
+    timers.current.push(ticker)
+  }
+
+  function finish(isLast: boolean): void {
+    pulls.current++
+    onProgress(pulls.current)
+    setSpinning(false)
+    if (isLast) {
+      setWon(true)
+      sfx.ding()
+      buzz([30, 40, 80])
+      timers.current.push(window.setTimeout(onWin, 1000))
+    } else {
+      const shown = ticket.pulls[pulls.current - 1]
+      const hasPair = new Set(shown).size < 3
+      setMessage(hasPair ? MISS_TEXT[Math.floor(Math.random() * MISS_TEXT.length)] : 'Gar nichts. Nochmal!')
+      setShake(true)
+      sfx.miss()
+      buzz([15, 50, 15])
+      timers.current.push(window.setTimeout(() => setShake(false), 450))
+    }
+  }
+
+  // Hebel: nach unten ziehen oder einfach antippen
+  const drag = useRef<{ y: number; moved: number } | null>(null)
+  const setKnob = (dy: number, animate = false) => {
+    const el = knob.current
+    if (!el) return
+    el.style.transition = animate ? 'transform .35s cubic-bezier(.3,1.6,.5,1)' : 'none'
+    el.style.transform = `translateY(${dy}px)`
+  }
+  const onDown = (e: PointerEvent) => {
+    if (spinning || won) return
+    knob.current?.setPointerCapture(e.pointerId)
+    drag.current = { y: e.clientY, moved: 0 }
+  }
+  const onMove = (e: PointerEvent) => {
+    if (!drag.current) return
+    drag.current.moved = Math.max(0, Math.min(LEVER_TRAVEL, e.clientY - drag.current.y))
+    setKnob(drag.current.moved)
+  }
+  const onUp = () => {
+    if (!drag.current) return
+    const { moved } = drag.current
+    drag.current = null
+    if (moved < 6) {
+      // Antippen: Hebel fährt von selbst runter
+      setKnob(LEVER_TRAVEL, true)
+      timers.current.push(window.setTimeout(() => setKnob(0, true), 220))
+      pull()
+    } else {
+      setKnob(0, true)
+      if (moved > LEVER_TRAVEL * 0.6) pull()
+    }
+  }
+
+  return (
+    <div>
+      <div class={`slot ${shake ? 'is-shake' : ''} ${won ? 'is-won' : ''}`}>
+        <div class="slot-window">
+          {[0, 1, 2].map((i) => (
+            <div class="reel" key={i}>
+              <div class="reel-strip" ref={(el) => {
+                reels.current[i] = el
+              }} />
+            </div>
+          ))}
+          <div class="slot-line" />
+        </div>
+        <div class="lever">
+          <div class="lever-slot" />
+          <button
+            ref={knob}
+            type="button"
+            class="lever-knob"
+            aria-label="Hebel ziehen"
+            disabled={spinning || won}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+          />
+        </div>
+      </div>
+      <p class="mt-3 min-h-6 text-center text-sm font-bold" aria-live="polite">
+        {message || (spinning ? ' ' : '')}
+      </p>
+      <p class="text-center text-xs opacity-70">
+        Drei gleiche Noten = deine Note. {pulls.current > 0 && !won ? `Züge bisher: ${pulls.current}` : ''}
+      </p>
+    </div>
+  )
+}

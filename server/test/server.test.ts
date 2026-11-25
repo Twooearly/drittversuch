@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { buildApp } from '../src/app.ts'
+import type { Config } from '../src/config.ts'
+import type { NakModule } from '../src/nak.ts'
+import { Push, type PushPayload, type Subscription } from '../src/push.ts'
+import { Watcher } from '../src/watcher.ts'
+
+const fakeNak = fileURLToPath(new URL('../dev/fake-nak.mjs', import.meta.url))
+const tmp = () => mkdtemp(path.join(os.tmpdir(), 'naklos-test-'))
+const mod = (nr: string, grade: string, over: Partial<NakModule> = {}): NakModule => ({
+  module_nr: nr, title: `Modul ${nr}`, grade, grade_value: grade ? Number(grade.replace(',', '.')) : null, attempt: 1, status: grade ? 'bestanden' : 'offen', ...over,
+})
+
+async function setup() {
+  const dataDir = await tmp()
+  const sent: { sub: Subscription; payload: PushPayload }[] = []
+  const push = new Push(dataDir, 'mailto:test@example.org', async (sub, payload) => {
+    if (sub.endpoint.includes('gone')) throw Object.assign(new Error('gone'), { statusCode: 410 })
+    sent.push({ sub, payload: JSON.parse(payload) })
+  })
+  await push.init()
+  const config: Config = {
+    port: 0, host: '127.0.0.1', dataDir, webDir: path.join(dataDir, 'none'), nakBin: fakeNak, inviteCode: 'geheim', adminToken: 'admin',
+    watchIntervalMin: 15, accounts: [], vapidSubject: 'mailto:test@example.org', trustProxy: false,
+  }
+  process.env.LOG_LEVEL = 'silent'
+  const app = await buildApp(config, push)
+  return { app, push, sent, dataDir, config }
+}
+
+const sub = (name: string) => ({ endpoint: `https://push.example/${name}`, keys: { p256dh: 'p', auth: 'a' } })
+
+test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf', async () => {
+  const { app } = await setup()
+  const before = (await readdir(os.tmpdir())).filter((f) => f.startsWith('naklos-') && !f.startsWith('naklos-test-'))
+
+  const denied = await app.inject({ method: 'POST', url: '/api/grades', payload: { user: 'u', pass: 'p' } })
+  assert.equal(denied.statusCode, 403)
+
+  const ok = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-naklos-code': 'geheim' }, payload: { user: 'u', pass: 'p' } })
+  assert.equal(ok.statusCode, 200)
+  const { modules } = ok.json() as { modules: NakModule[] }
+  assert.equal(modules.length, 4)
+  const allowed = ['attempt', 'credits', 'entry_date', 'grade', 'grade_value', 'module_nr', 'status', 'title']
+  for (const m of modules) assert.ok(Object.keys(m).every((k) => allowed.includes(k)))
+  assert.ok(!ok.body.includes('Erika'), 'der Name aus der Übersicht verlässt den Server nicht')
+
+  const wrong = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-naklos-code': 'geheim' }, payload: { user: 'u', pass: 'falsch' } })
+  assert.equal(wrong.statusCode, 401)
+  const down = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-naklos-code': 'geheim' }, payload: { user: 'u', pass: 'kaputt' } })
+  assert.equal(down.statusCode, 502)
+
+  const after = (await readdir(os.tmpdir())).filter((f) => f.startsWith('naklos-') && !f.startsWith('naklos-test-'))
+  assert.deepEqual(after, before)
+  await app.close()
+})
+
+test('Push: nur Geräte mit dem Modul, abgelaufene Adressen fliegen raus', async () => {
+  const { app, push, sent, dataDir } = await setup()
+  const headers = { 'x-naklos-code': 'geheim' }
+  for (const [name, modules] of [['a', ['I151', 'I152']], ['b', ['I152']], ['gone', ['I151']]] as const) {
+    const res = await app.inject({ method: 'POST', url: '/api/subscribe', headers, payload: { subscription: sub(name), modules } })
+    assert.equal(res.statusCode, 204)
+  }
+  assert.equal(push.count, 3)
+
+  const n = await push.notify({ type: 'new-ticket', module_nr: 'I151', title: 'Rechnernetze' })
+  assert.equal(n, 1)
+  assert.equal(sent[0].sub.endpoint, 'https://push.example/a')
+  assert.deepEqual(sent[0].payload, { type: 'new-ticket', module_nr: 'I151', title: 'Rechnernetze' })
+  assert.equal(push.count, 2)
+
+  const stored = await readFile(path.join(dataDir, 'subscriptions.json'), 'utf8')
+  assert.ok(!stored.includes('gone'))
+
+  await app.inject({ method: 'DELETE', url: '/api/subscribe', headers, payload: { endpoint: sub('b').endpoint } })
+  assert.equal(push.count, 1)
+
+  const admin = await app.inject({ method: 'POST', url: '/api/admin/test-push', headers: { authorization: 'Bearer admin' }, payload: {} })
+  assert.equal((admin.json() as { sent: number }).sent, 1)
+  const noAdmin = await app.inject({ method: 'POST', url: '/api/admin/test-push', payload: {} })
+  assert.equal(noAdmin.statusCode, 403)
+  await app.close()
+})
+
+test('Watcher: erster Lauf ist still, danach meldet er neue und geänderte Noten genau einmal', async () => {
+  const dataDir = await tmp()
+  let modules = [mod('I101', '1,7'), mod('I151', '')]
+  const announced: PushPayload[] = []
+  const watcher = new Watcher({
+    dataDir,
+    accounts: [{ id: 'owner', user: 'u', pass: 'p' }],
+    fetch: async () => modules,
+    notify: async (p) => (announced.push(p), 1),
+    log: () => {},
+  })
+
+  assert.deepEqual(await watcher.tick(), [])
+  assert.deepEqual(await watcher.tick(), [])
+
+  modules = [mod('I101', '1,7'), mod('I151', '2,3')]
+  assert.deepEqual(await watcher.tick(), ['I151'])
+  assert.deepEqual(await watcher.tick(), [])
+  assert.deepEqual(announced[0], { type: 'new-ticket', module_nr: 'I151', title: 'Modul I151' })
+
+  // zweiter Versuch und geänderte Note zählen als neu
+  modules = [mod('I101', '1,3'), mod('I151', '2,3', { attempt: 2 })]
+  assert.deepEqual((await watcher.tick()).sort(), ['I101', 'I151'])
+
+  // Auf der Platte liegen nur Hashes
+  const seen = await readFile(path.join(dataDir, 'seen.json'), 'utf8')
+  assert.ok(!/1,3|2,3|1\.3|2\.3|Modul/.test(seen))
+})
+
+test('Watcher: ein CIS-Ausfall verschickt nichts und verliert keinen Stand', async () => {
+  const dataDir = await tmp()
+  let fail = false
+  let modules = [mod('I101', '1,7')]
+  const announced: string[] = []
+  const watcher = new Watcher({
+    dataDir,
+    accounts: [{ id: 'owner', user: 'u', pass: 'p' }],
+    fetch: async () => {
+      if (fail) throw new Error('CIS nicht erreichbar')
+      return modules
+    },
+    notify: async (p) => (announced.push(p.module_nr), 1),
+    log: () => {},
+  })
+  await watcher.tick()
+  fail = true
+  assert.deepEqual(await watcher.tick(), [])
+  fail = false
+  modules = [mod('I101', '1,7'), mod('I102', '4,0')]
+  assert.deepEqual(await watcher.tick(), ['I102'])
+  assert.deepEqual(announced, ['I102'])
+})
+
+test('Fixture-Wechsel über das echte Binary-Interface löst eine Meldung aus', async () => {
+  const dataDir = await tmp()
+  const fixture = path.join(dataDir, 'fixture.json')
+  const write = (grade: string) =>
+    writeFile(fixture, JSON.stringify({ overview: { modules: [{ module_nr: 'I151', title: 'Rechnernetze', grade, grade_value: grade ? 2.0 : null, status: grade ? 'bestanden' : 'offen' }] } }))
+  process.env.NAK_FAKE_FIXTURE = fixture
+  const { fetchGrades } = await import('../src/nak.ts')
+  const announced: string[] = []
+  const watcher = new Watcher({
+    dataDir,
+    accounts: [{ id: 'owner', user: 'u', pass: 'p' }],
+    fetch: (account, dir) => fetchGrades(fakeNak, account, dir),
+    notify: async (p) => (announced.push(p.title), 1),
+    log: () => {},
+  })
+  await write('')
+  await watcher.tick()
+  await write('2,0')
+  await watcher.tick()
+  delete process.env.NAK_FAKE_FIXTURE
+  assert.deepEqual(announced, ['Rechnernetze'])
+})

@@ -1,0 +1,81 @@
+# Naklos
+
+Noten aus dem CIS der NORDAKADEMIE als Rubbellos. Sobald eine neue Note eingetragen ist, kommt eine Benachrichtigung –
+die Note selbst sieht man erst nach dem Freirubbeln.
+
+Drei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten), **Doppelt gemoppelt** (die doppelte Note zählt) und der
+**Noten-Bandit** (Hebel ziehen, bis drei Gleiche stehen).
+
+## Wie es funktioniert
+
+- Die App ist eine PWA (Preact, Tailwind + daisyUI). Login, Noten und Lose liegen nur auf dem Gerät (IndexedDB).
+- Der Server liest das CIS über das `nak`-Binary aus [nak-api](https://github.com/Raindancer118/nak-api):
+  - **Relay** (`POST /api/grades`): Die App schickt den Login mit, der Server ruft die Noten ab und gibt sie zurück.
+    Der Sitzungsordner wird direkt danach gelöscht, Inhalte werden nicht protokolliert.
+  - **Watcher**: fragt mit dem Login des Betreibers alle 15 Minuten ab und verschickt bei einer neuen Note einen Web Push
+    an alle Geräte, die dieses Modul belegen.
+
+### Was der Server speichert (`/data`)
+
+| Datei | Inhalt |
+| --- | --- |
+| `vapid.json` | Schlüssel für Web Push |
+| `subscriptions.json` | Push-Adresse je Gerät und dessen Modulnummern – keine Noten, keine Namen |
+| `seen.json` | Hashes der Noten des Betreibers (zum Erkennen von Änderungen), keine Klartext-Noten |
+| `watch-owner/` | CIS-Sitzung des Betreibers |
+
+Der Login des Betreibers steht in `.env`. Logins anderer Personen werden nie gespeichert; beim Abruf laufen sie und die
+Noten durch den Arbeitsspeicher des Servers. Wer mitmacht, vertraut also dem Betreiber.
+
+## Betrieb
+
+```sh
+cp .env.example .env      # CIS_USER, CIS_PASS, INVITE_CODE ausfüllen
+docker compose up -d --build
+```
+
+Der Container lauscht auf `127.0.0.1:8787`. Davor gehört ein Reverse Proxy mit HTTPS (ohne HTTPS gibt es weder
+Installation noch Benachrichtigungen), zum Beispiel mit Caddy:
+
+```caddyfile
+naklos.example.org {
+	reverse_proxy 127.0.0.1:8787
+}
+```
+
+Einladungslink für die Zenturie: `https://naklos.example.org/?code=DEIN_CODE`
+
+Auf dem iPhone muss Naklos zuerst über „Teilen → Zum Home-Bildschirm“ installiert und von dort geöffnet werden; erst
+dann sind Benachrichtigungen möglich. Die App führt durch diese Schritte.
+
+Test-Benachrichtigung an alle angemeldeten Geräte:
+
+```sh
+curl -X POST https://naklos.example.org/api/admin/test-push \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{}'
+```
+
+## Entwicklung
+
+Braucht Node 24 oder neuer (der Server läuft direkt aus den TypeScript-Dateien).
+
+```sh
+npm install
+npm test                  # Los-Logik, Noten-Abgleich, Relay, Push, Watcher
+
+# Server ohne CIS: ein Fake-Binary liefert server/dev/fixture.json
+NAK_BIN=$PWD/server/dev/fake-nak.mjs ADMIN_TOKEN=admin npm run dev:server
+npm run dev               # Frontend mit Hot Reload, leitet /api an den Server weiter
+```
+
+Einladungscode in der Entwicklung: `dev`. Login beliebig; das Passwort `falsch` simuliert einen abgelehnten Login,
+`kaputt` ein nicht erreichbares CIS. Wer in `fixture.json` bei einem Modul eine Note einträgt, bekommt beim nächsten
+Abgleich ein Los. Benachrichtigungen und Offline-Betrieb gibt es nur im gebauten Stand (`npm run build`, dann
+`npm start`).
+
+Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
+
+## Noch offen
+
+- Benachrichtigungen kommen nur für Module, die der Betreiber selbst belegt. Andere Wahlmodule erscheinen beim Öffnen
+  der App. Weitere Watcher-Accounts sind in `server/src/config.ts` vorbereitet.

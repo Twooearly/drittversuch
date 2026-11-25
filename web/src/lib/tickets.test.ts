@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest'
+import { SCALE, gradeKey, labelOf, newGrades, normalizeGrade, tierOf } from './grades'
+import { rng } from './rng'
+import { buildGrid3, buildPair, buildPulls, createDemoTicket, createTicket } from './tickets'
+import type { ApiModule } from './types'
+
+const count = (xs: string[], x: string) => xs.filter((c) => c === x).length
+const mod = (over: Partial<ApiModule> = {}): ApiModule => ({
+  module_nr: 'I151', title: 'Rechnernetze', grade: '1,7', grade_value: 1.7, attempt: 1, status: 'bestanden', credits: '5', ...over,
+})
+
+describe('3x3-Los', () => {
+  it('zeigt die echte Note genau 3x und jede andere höchstens 2x', () => {
+    for (const real of [...SCALE, '✓', '✗']) {
+      for (let seed = 1; seed <= 300; seed++) {
+        const cells = buildGrid3(real, rng(seed))
+        expect(cells).toHaveLength(9)
+        expect(cells.every(Boolean)).toBe(true)
+        expect(count(cells, real)).toBe(3)
+        for (const c of new Set(cells)) if (c !== real) expect(count(cells, c)).toBeLessThanOrEqual(2)
+      }
+    }
+  })
+
+  it('enthält ein benachbartes Köder-Paar, das besser ist als die echte Note', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const cells = buildGrid3('2,7', rng(seed))
+      const adjacentBetter = cells.some((c, i) => {
+        if (c === '2,7' || SCALE.indexOf(c as never) >= SCALE.indexOf('2,7')) return false
+        const right = i % 3 < 2 && cells[i + 1] === c
+        const below = i < 6 && cells[i + 3] === c
+        return right || below
+      })
+      expect(adjacentBetter).toBe(true)
+    }
+  })
+})
+
+describe('Paar-Los', () => {
+  it('hat nur die echte Note doppelt', () => {
+    for (const real of [...SCALE, '✓', '✗']) {
+      for (let seed = 1; seed <= 300; seed++) {
+        const cells = buildPair(real, rng(seed))
+        expect(cells).toHaveLength(6)
+        expect(count(cells, real)).toBe(2)
+        expect(new Set(cells).size).toBe(5)
+      }
+    }
+  })
+})
+
+describe('Bandit', () => {
+  it('endet nach 2–5 Zügen mit drei Gleichen, davor nie', () => {
+    for (const real of SCALE) {
+      for (let seed = 1; seed <= 300; seed++) {
+        const pulls = buildPulls(real, rng(seed))
+        expect(pulls.length).toBeGreaterThanOrEqual(2)
+        expect(pulls.length).toBeLessThanOrEqual(5)
+        expect(pulls.at(-1)).toEqual([real, real, real])
+        for (const p of pulls.slice(0, -1)) {
+          expect(p).toHaveLength(3)
+          expect(new Set(p).size).toBeGreaterThanOrEqual(2)
+          expect(p.every((g) => (SCALE as readonly string[]).includes(g))).toBe(true)
+        }
+      }
+    }
+  })
+})
+
+  it('verrät die echte Note nicht über den Verlauf', () => {
+    let realPairs = 0, otherPairs = 0, noPair = 0, repeats = 0
+    for (let seed = 1; seed <= 2000; seed++) {
+      const pulls = buildPulls('2,3', rng(seed)).slice(0, -1)
+      let prev = ''
+      for (const p of pulls) {
+        const pair = p.find((g) => p.filter((x) => x === g).length === 2) ?? ''
+        if (!pair) noPair++
+        else if (pair === '2,3') realPairs++
+        else otherPairs++
+        if (pair && pair === prev) repeats++
+        prev = pair
+      }
+    }
+    expect(repeats).toBe(0)
+    expect(noPair).toBeGreaterThan(200)
+    expect(otherPairs).toBeGreaterThan(realPairs * 2)
+  })
+
+describe('Probe-Los', () => {
+  it('koppelt Note und Los-Art nicht aneinander', () => {
+    const grades = new Set<string>()
+    for (let i = 0; i < 300; i++) {
+      const t = createDemoTicket()
+      if (t.kind === 'slot') grades.add(t.label)
+    }
+    expect(grades.size).toBeGreaterThan(8)
+  })
+})
+
+describe('createTicket', () => {
+  it('ist mit gleichem Seed identisch', () => {
+    const a = createTicket(mod(), { seed: 42, now: 1 })
+    const b = createTicket(mod(), { seed: 42, now: 1 })
+    expect(a).toEqual(b)
+  })
+
+  it('gibt Noten ohne Zahl ein Paar-Los mit Symbol', () => {
+    for (let seed = 1; seed < 50; seed++) {
+      const t = createTicket(mod({ grade: 'bestanden', grade_value: null }), { seed })
+      expect(t.kind).toBe('pair')
+      expect(t.label).toBe('✓')
+    }
+  })
+})
+
+describe('Noten', () => {
+  it('normalisiert Versuche weg', () => {
+    expect(normalizeGrade(mod({ grade: '5,0 (2.Versuch)', grade_value: 5 }))).toBe('5,0')
+    expect(normalizeGrade(mod({ grade: '2.3', grade_value: undefined }))).toBe('2,3')
+    expect(labelOf(mod({ grade: 'nicht bestanden', grade_value: null, status: 'nicht bestanden' }))).toBe('✗')
+  })
+
+  it('erkennt neue und geänderte Noten, ignoriert offene Module', () => {
+    const known = [gradeKey(mod())]
+    const list = [
+      mod(),
+      mod({ module_nr: 'I152', grade: '' }),
+      mod({ module_nr: 'I153', grade: '5,0', grade_value: 5, status: 'nicht bestanden' }),
+    ]
+    expect(newGrades(known, list).map((m) => m.module_nr)).toEqual(['I153'])
+    // zweiter Versuch im selben Modul ist ein neues Los
+    const retry = mod({ module_nr: 'I153', grade: '3,0 (2.Versuch)', grade_value: 3, attempt: 2 })
+    expect(newGrades([...known, gradeKey(list[2])], [retry])).toHaveLength(1)
+    // geänderte Note ebenfalls
+    expect(newGrades(known, [mod({ grade: '1,3', grade_value: 1.3 })])).toHaveLength(1)
+  })
+
+  it('stuft Noten ein', () => {
+    expect(tierOf(1.0, 'bestanden')).toBe('jackpot')
+    expect(tierOf(1.3, 'bestanden')).toBe('jackpot')
+    expect(tierOf(2.7, 'bestanden')).toBe('win')
+    expect(tierOf(4.0, 'bestanden')).toBe('small')
+    expect(tierOf(5.0, 'nicht bestanden')).toBe('niete')
+    expect(tierOf(null, 'bestanden')).toBe('win')
+    expect(tierOf(null, 'nicht bestanden')).toBe('niete')
+  })
+})
