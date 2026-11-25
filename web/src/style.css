@@ -504,6 +504,10 @@ select {
   filter: drop-shadow(0 2px 0 rgba(42, 26, 10, 0.6));
   transition: background-color 0.15s, transform 0.1s;
 }
+.icon-btn-lg {
+  width: 3rem;
+  height: 3rem;
+}
 .icon-btn:active {
   transform: scale(0.92);
   background: rgba(255, 255, 255, 0.15);

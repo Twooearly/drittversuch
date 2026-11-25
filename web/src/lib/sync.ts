@@ -1,7 +1,7 @@
 import { ApiError, deleteVault, fetchGrades, getVault, putVault } from './api'
 import { gradeKey, newGrades } from './grades'
-import { refreshSubscription } from './push'
-import { addTickets, getState, update } from './store'
+import { disablePush, refreshSubscription } from './push'
+import { addTickets, getState, update, wipe } from './store'
 import { createTicket } from './tickets'
 import type { Creds } from './types'
 import { type VaultKeys, type VaultPayload, deriveVault, mergeKnown, mergeTickets, open, samePayload, seal, ticketIdentity } from './vault'
@@ -35,7 +35,11 @@ async function run(override?: Creds): Promise<number> {
     if (vault && vault.id !== keys.id) await vaultOp(() => pull(vault)).catch(() => {})
     rev = await vaultOp(() => pull(keys))
     pulled = true
-  } catch {
+  } catch (e) {
+    if (isGone(e)) {
+      await endDeleted()
+      return 0
+    }
     /* offline oder Ablage unlesbar: Noten trotzdem holen, aber nichts zurückschreiben */
   }
 
@@ -49,7 +53,9 @@ async function run(override?: Creds): Promise<number> {
   }
 
   if (pulled && getState().vault?.id === keys.id) {
-    await vaultOp(() => push(keys)).catch(() => {})
+    await vaultOp(() => push(keys)).catch(async (e) => {
+      if (isGone(e)) await endDeleted()
+    })
     if (vault && vault.id !== keys.id) void deleteVault(vault.id, getState().code).catch(() => {})
   }
   if (failure) throw failure
@@ -108,9 +114,34 @@ function absorb(keys: VaultKeys, remote: VaultPayload, rev: number): void {
   synced = { id: keys.id, payload: remote }
 }
 
+const isGone = (e: unknown) => e instanceof ApiError && e.kind === 'gone'
+
+export const DELETED_NOTICE = 'naklos:geloescht'
+
+/** Die Daten wurden auf Wunsch gelöscht: auch dieses Gerät meldet sich ab und räumt auf */
+async function endDeleted(): Promise<void> {
+  // Merker vor dem Löschen setzen: wipe() zeigt sofort das Onboarding, und das liest ihn beim Aufbau
+  try {
+    sessionStorage.setItem(DELETED_NOTICE, '1')
+  } catch {
+    /* Hinweis ist nur Kosmetik */
+  }
+  await disablePush()
+  forgetSynced()
+  await wipe()
+  location.hash = '#/'
+}
+
 /** Holt und mischt ein; gibt die Revision zurück (0 = noch keine Ablage) */
 async function pull(keys: VaultKeys): Promise<number> {
-  const blob = await getVault(keys.id, getState().code)
+  let blob
+  try {
+    blob = await getVault(keys.id, getState().code)
+  } catch (e) {
+    // Gelöschte Ablage: ein frisch angemeldetes Gerät fängt einfach neu an, ein altes meldet sich ab
+    if (isGone(e) && getState().known === null) return 0
+    throw e
+  }
   if (!blob) {
     if (getState().vault?.id === keys.id) update({ vaultRev: 0 })
     return 0

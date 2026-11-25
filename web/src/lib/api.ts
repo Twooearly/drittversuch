@@ -1,6 +1,6 @@
 import type { ApiModule, Creds } from './types'
 
-export type ApiErrorKind = 'login' | 'code' | 'cis' | 'rate' | 'network'
+export type ApiErrorKind = 'login' | 'code' | 'cis' | 'rate' | 'network' | 'gone'
 
 export class ApiError extends Error {
   kind: ApiErrorKind
@@ -16,6 +16,7 @@ export const ERROR_TEXT: Record<ApiErrorKind, string> = {
   cis: 'Das CIS antwortet gerade nicht. Versuch es gleich nochmal.',
   rate: 'Zu viele Versuche. Warte kurz.',
   network: 'Keine Verbindung zum Naklos-Server.',
+  gone: 'Deine Daten wurden gelöscht.',
 }
 
 async function call<T>(path: string, code: string, init: RequestInit = {}): Promise<T> {
@@ -74,7 +75,7 @@ async function vaultFetch(id: string, code: string, init: RequestInit = {}): Pro
 }
 
 function vaultError(res: Response): ApiError {
-  return new ApiError(res.status === 403 ? 'code' : res.status === 429 ? 'rate' : 'network')
+  return new ApiError(res.status === 403 ? 'code' : res.status === 429 ? 'rate' : res.status === 410 ? 'gone' : 'network')
 }
 
 /** null = für diese ID liegt noch nichts auf dem Server */
@@ -99,6 +100,23 @@ export async function putVault(id: string, code: string, data: string, rev: numb
 export async function deleteVault(id: string, code: string): Promise<void> {
   const res = await vaultFetch(id, code, { method: 'DELETE' })
   if (!res.ok && res.status !== 404) throw vaultError(res)
+}
+
+// ───────── Löschantrag ─────────
+
+export function requestDeletion(vaultId: string | null, endpoint: string | null, code: string): Promise<{ token: string; dueAt: string }> {
+  return call('/api/deletion', code, { method: 'POST', body: JSON.stringify({ vaultId, endpoint }) })
+}
+
+export async function cancelDeletion(token: string, code: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`/api/deletion/${token}`, { method: 'DELETE', headers: { 'x-naklos-code': code } })
+  } catch {
+    throw new ApiError('network')
+  }
+  // 404: schon ausgeführt oder anderswo zurückgenommen – für das Gerät ist der Antrag so oder so erledigt
+  if (!res.ok && res.status !== 404) throw new ApiError(res.status === 403 ? 'code' : res.status === 429 ? 'rate' : 'network')
 }
 
 export function deleteSubscription(endpoint: string, code: string): Promise<void> {

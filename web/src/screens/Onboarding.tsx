@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ApiError, ERROR_TEXT, checkCode } from '../lib/api'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported } from '../lib/push'
 import { addTickets, getState, update } from '../lib/store'
-import { sync, syncErrorKind } from '../lib/sync'
+import { DELETED_NOTICE, sync, syncErrorKind } from '../lib/sync'
 import { createDemoTicket, stackOrder } from '../lib/tickets'
 
 type Step = 'install' | 'code' | 'login' | 'push' | 'demo'
@@ -26,6 +26,16 @@ export function Onboarding() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [canInstall, setCanInstall] = useState(!!installPrompt)
+  // Nach einer ausgeführten Löschung einmal erklären, warum man abgemeldet ist
+  const [deleted] = useState(() => {
+    try {
+      const hit = sessionStorage.getItem(DELETED_NOTICE) === '1'
+      sessionStorage.removeItem(DELETED_NOTICE)
+      return hit
+    } catch {
+      return false
+    }
+  })
   const [count, setCount] = useState(0)
   // Stand, der von anderen Geräten übernommen wurde
   const [restored, setRestored] = useState<{ open: number; done: number } | null>(null)
@@ -86,6 +96,12 @@ export function Onboarding() {
         <h1 class="logo font-display text-5xl">NAKLOS</h1>
         <p class="mt-2 font-bold">Deine Noten. Als Rubbellos.</p>
       </div>
+
+      {deleted && (
+        <p class="panel mb-4 text-sm" role="status">
+          Deine Daten wurden wie beantragt vom Server gelöscht. Du kannst jederzeit neu anfangen.
+        </p>
+      )}
 
       <div class="panel">
         {step === 'install' && (

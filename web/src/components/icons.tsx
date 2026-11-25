@@ -37,3 +37,11 @@ export function GearIcon() {
     </svg>
   )
 }
+
+export function BackIcon() {
+  return (
+    <svg {...base} width={30} height={30} stroke-width={2.8}>
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
+  )
+}

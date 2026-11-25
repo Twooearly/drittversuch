@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url'
 import { buildApp } from '../src/app.ts'
 import type { Config } from '../src/config.ts'
 import type { NakModule } from '../src/nak.ts'
+import { DELETION_DAYS, Deletions } from '../src/deletion.ts'
 import { Push, type PushPayload, type Subscription } from '../src/push.ts'
+import { Vaults } from '../src/vault.ts'
 import { Watcher } from '../src/watcher.ts'
 
 const fakeNak = fileURLToPath(new URL('../dev/fake-nak.mjs', import.meta.url))
@@ -29,8 +31,12 @@ async function setup() {
     watchIntervalMin: 15, accounts: [], vapidSubject: 'mailto:test@example.org', trustProxy: false,
   }
   process.env.LOG_LEVEL = 'silent'
-  const app = await buildApp(config, push)
-  return { app, push, sent, dataDir, config }
+  const vaults = new Vaults(dataDir)
+  const notified: { token: string; dueAt: string }[] = []
+  const deletions = new Deletions(dataDir, vaults, push, async (r) => void notified.push(r))
+  await deletions.init()
+  const app = await buildApp(config, push, { vaults, deletions })
+  return { app, push, sent, dataDir, config, deletions, notified }
 }
 
 const sub = (name: string) => ({ endpoint: `https://push.example/${name}`, keys: { p256dh: 'p', auth: 'a' } })
@@ -209,5 +215,44 @@ test('Sync-Ablage: nur gültige IDs, rev schützt vor Überschreiben, Inhalt ble
   assert.equal((await app.inject({ method: 'DELETE', url, headers })).statusCode, 204)
   assert.equal((await app.inject({ method: 'GET', url, headers })).statusCode, 404)
   assert.deepEqual(await readdir(path.join(dataDir, 'vaults')), [])
+  await app.close()
+})
+
+test('Löschantrag: nach 30 Tagen sind Ablage und Push-Adresse weg, alte Geräte bekommen 410, Neuanfang geht', async () => {
+  const { app, push, deletions, notified } = await setup()
+  const headers = { 'x-naklos-code': 'geheim' }
+  const id = 'b'.repeat(64)
+  const url = `/api/vault/${id}`
+  await app.inject({ method: 'PUT', url, headers, payload: { data: 'QUJD', rev: 0 } })
+  await app.inject({ method: 'POST', url: '/api/subscribe', headers, payload: { subscription: sub('dev'), modules: ['I151'] } })
+
+  assert.equal((await app.inject({ method: 'POST', url: '/api/deletion', payload: { vaultId: id } })).statusCode, 403)
+  assert.equal((await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: {} })).statusCode, 400)
+  const res = await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: { vaultId: id, endpoint: sub('dev').endpoint } })
+  assert.equal(res.statusCode, 200)
+  const { token, dueAt } = res.json() as { token: string; dueAt: string }
+  const days = (Date.parse(dueAt) - Date.now()) / 86_400_000
+  assert.ok(Math.abs(days - DELETION_DAYS) < 0.01, `fällig in ${days} Tagen`)
+  assert.deepEqual(notified.map((n) => n.token), [token])
+
+  // Vor Ablauf passiert nichts, alles läuft weiter
+  assert.equal(await deletions.runDue(), 0)
+  assert.equal((await app.inject({ method: 'GET', url, headers })).statusCode, 200)
+
+  // Zurücknehmen und neu beantragen
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/deletion/${token}`, headers })).statusCode, 204)
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/deletion/${token}`, headers })).statusCode, 404)
+  assert.equal(await deletions.runDue(Date.now() + 31 * 86_400_000), 0)
+  await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: { vaultId: id, endpoint: sub('dev').endpoint } })
+
+  // Nach 30 Tagen
+  assert.equal(await deletions.runDue(Date.now() + 30 * 86_400_000 + 1000), 1)
+  assert.equal(push.count, 0)
+  assert.equal((await app.inject({ method: 'GET', url, headers })).statusCode, 410)
+  // Ein altes Gerät darf den gelöschten Stand nicht zurückbringen …
+  assert.equal((await app.inject({ method: 'PUT', url, headers, payload: { data: 'QUJD', rev: 1 } })).statusCode, 410)
+  // … eine frische Anmeldung fängt neu an
+  assert.equal((await app.inject({ method: 'PUT', url, headers, payload: { data: 'TkVV', rev: 0 } })).statusCode, 200)
+  assert.deepEqual((await app.inject({ method: 'GET', url, headers })).json(), { rev: 1, data: 'TkVV' })
   await app.close()
 })
