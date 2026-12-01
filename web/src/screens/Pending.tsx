@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ERROR_TEXT } from '../lib/api'
 import { getState } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
+import { openTicketFor } from '../lib/tickets'
 import { T } from '../texte'
 
 /** Ziel eines Push-Klicks: gleicht ab und springt zum Los des Moduls, sobald es eines gibt. */
@@ -18,7 +19,7 @@ export function Pending({ moduleNr }: { moduleNr: string }) {
       setState('error')
       return
     }
-    const ticket = getState().tickets.find((t) => !t.done && t.moduleNr === moduleNr) ?? getState().tickets.find((t) => !t.done)
+    const ticket = openTicketFor(getState().tickets, moduleNr)
     if (ticket) location.replace(`#/los/${ticket.id}`)
     else setState('waiting')
   }

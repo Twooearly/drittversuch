@@ -16,13 +16,22 @@ function useHash(): string {
   return hash
 }
 
+/** Ein kaputter Link führt zur Startseite statt zu einer weißen Seite */
+function decode(arg = ''): string {
+  try {
+    return decodeURIComponent(arg)
+  } catch {
+    return ''
+  }
+}
+
 export function App() {
   const { ready, onboarded } = useStore()
   const hash = useHash()
   if (!ready) return null
 
   const [, route, arg] = hash.replace(/^#/, '').split('/')
-  const id = arg ? decodeURIComponent(arg) : ''
+  const id = decode(arg)
   // Ein Los darf man auch mitten im Onboarding öffnen (Probe-Los)
   if (route === 'los' && id) return <TicketScreen key={id} id={id} />
   if (!onboarded) return <Onboarding />

@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { isWrapped } from '../lib/tickets'
-import { go } from '../lib/transition'
+import { calm, go } from '../lib/transition'
 import type { Ticket } from '../lib/types'
 import { buzz } from '../scratch/haptics'
-import { calm, PackMini } from './Pack'
+import { PackMini } from './Pack'
 import { T } from '../texte'
 
 /** So viel Weg (px) blättert um ein Los weiter */

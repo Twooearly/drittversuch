@@ -32,14 +32,10 @@ async function setup() {
   }
   process.env.LOG_LEVEL = 'silent'
   const vaults = new Vaults(dataDir)
-  const notified: string[] = []
-  const deletions = new Deletions(dataDir, vaults, {
-    requested: async (r) => void notified.push(`antrag:${r.vaultId.slice(0, 4)}`),
-    cancelled: async (r) => void notified.push(`abbruch:${r.vaultId.slice(0, 4)}`),
-  })
+  const deletions = new Deletions(dataDir, vaults)
   await deletions.init()
   const app = await buildApp(config, push, { vaults, deletions })
-  return { app, push, sent, dataDir, config, deletions, notified }
+  return { app, push, sent, dataDir, config, deletions }
 }
 
 const sub = (name: string) => ({ endpoint: `https://fcm.googleapis.com/${name}`, keys: { p256dh: 'p', auth: 'a' } })
@@ -294,7 +290,7 @@ test('Sync-Ablage: nur gültige IDs, rev schützt vor Überschreiben, Inhalt ble
 })
 
 test('Löschantrag: meldet sofort alle Geräte ab, erneutes Anmelden bricht ab, nach 30 Tagen ist die Ablage weg', async () => {
-  const { app, deletions, notified } = await setup()
+  const { app, deletions } = await setup()
   const headers = { 'x-drittversuch-code': 'geheim' }
   const id = 'b'.repeat(64)
   const url = `/api/vault/${id}`
@@ -319,7 +315,6 @@ test('Löschantrag: meldet sofort alle Geräte ab, erneutes Anmelden bricht ab, 
   assert.equal(deletions.isPending(id), false)
   assert.equal((await app.inject({ method: 'GET', url, headers })).statusCode, 200)
   assert.equal(await deletions.runDue(Date.now() + 31 * 86_400_000), 0)
-  assert.deepEqual(notified, ['antrag:bbbb', 'abbruch:bbbb'])
 
   // Neuer Antrag, diesmal ohne Rückkehr
   await app.inject({ method: 'POST', url: '/api/deletion', headers, payload: { vaultId: id } })
@@ -332,4 +327,18 @@ test('Löschantrag: meldet sofort alle Geräte ab, erneutes Anmelden bricht ab, 
   assert.equal((await app.inject({ method: 'PUT', url, headers, payload: { data: 'TkVV', rev: 0 } })).statusCode, 200)
   assert.deepEqual((await app.inject({ method: 'GET', url, headers })).json(), { rev: 1, data: 'TkVV' })
   await app.close()
+})
+
+test('Eine gescheiterte Löschung steht ohne Ablage-ID im Protokoll', async () => {
+  const dataDir = await tmp()
+  const vaults = new Vaults(dataDir)
+  vaults.remove = async () => {
+    throw Object.assign(new Error('geheim'), { code: 'EACCES' })
+  }
+  const deletions = new Deletions(dataDir, vaults)
+  await deletions.request('e'.repeat(64), 0)
+  const log = await new Promise<string>((resolve) => {
+    const stop = deletions.start((m) => (stop(), resolve(m)))
+  })
+  assert.equal(log, 'Löschung fehlgeschlagen (EACCES)')
 })

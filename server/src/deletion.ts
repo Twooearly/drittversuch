@@ -28,26 +28,15 @@ interface DeletionState {
   tombstones: string[]
 }
 
-/**
- * Haken für die geplanten Mails (Bestätigung beim Antrag, „Willkommen zurück“ beim Abbruch).
- * Noch ohne Empfänger: dafür müsste der CIS-Login mit dem Antrag hinterlegt werden, siehe README.
- */
-export interface DeletionEvents {
-  requested?: (request: DeletionRequest) => Promise<void>
-  cancelled?: (request: DeletionRequest) => Promise<void>
-}
-
 export class Deletions {
   private file: string
   private state: DeletionState = { pending: [], tombstones: [] }
   private queue: Promise<unknown> = Promise.resolve()
   private vaults: Vaults
-  private events: DeletionEvents
 
-  constructor(dataDir: string, vaults: Vaults, events: DeletionEvents = {}) {
+  constructor(dataDir: string, vaults: Vaults) {
     this.file = path.join(dataDir, 'deletions.json')
     this.vaults = vaults
-    this.events = events
   }
 
   async init(): Promise<void> {
@@ -76,8 +65,6 @@ export class Deletions {
       // Ein neuer Antrag für dieselbe Ablage ersetzt den alten
       this.state.pending = [...this.state.pending.filter((r) => r.vaultId !== vaultId), request]
       await this.save()
-      // Ein Fehler beim Benachrichtigen darf den Antrag nicht kippen
-      await this.events.requested?.(request).catch(() => {})
       return request
     })
   }
@@ -93,7 +80,6 @@ export class Deletions {
       if (!request) return false
       this.state.pending = this.state.pending.filter((r) => r !== request)
       await this.save()
-      await this.events.cancelled?.(request).catch(() => {})
       return true
     })
   }
@@ -127,8 +113,8 @@ export class Deletions {
     })
   }
 
-  start(intervalMs = 60 * 60 * 1000): () => void {
-    const tick = () => void this.runDue().catch(() => {})
+  start(log: (message: string) => void, intervalMs = 60 * 60 * 1000): () => void {
+    const tick = () => void this.runDue().catch((e: NodeJS.ErrnoException) => log(`Löschung fehlgeschlagen (${e.code ?? e.name})`))
     tick()
     const timer = setInterval(tick, intervalMs)
     return () => clearInterval(timer)

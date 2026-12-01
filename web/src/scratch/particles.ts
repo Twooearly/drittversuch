@@ -1,3 +1,5 @@
+import { calm } from '../lib/transition'
+
 interface Particle {
   x: number
   y: number
@@ -22,7 +24,6 @@ let particles: Particle[] = []
 let raf = 0
 let lastTime = 0
 let dpr = 1
-const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function ensure(): void {
   if (canvas) return

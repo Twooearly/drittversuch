@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { calm, SEAM, Unwrap } from '../components/Pack'
+import { SEAM, Unwrap } from '../components/Pack'
 import { Finale } from '../games/Finale'
 import { GridTicket } from '../games/GridTicket'
 import { SlotMachine } from '../games/SlotMachine'
-import { getState, update, updateTicket, useStore } from '../lib/store'
+import { getState, saveProgress, update, updateTicket, useStore } from '../lib/store'
 import { isWrapped } from '../lib/tickets'
-import { go, takeMorph } from '../lib/transition'
+import { calm, go, takeMorph } from '../lib/transition'
 import type { Ticket } from '../lib/types'
 import { T } from '../texte'
 
@@ -120,9 +120,9 @@ export function TicketScreen({ id }: { id: string }) {
 
         <div class="px-4 pb-2">
           {ticket.kind === 'slot' ? (
-            <SlotMachine ticket={ticket} onProgress={(pullsDone) => updateTicket(ticket.id, { pullsDone })} onWin={win} />
+            <SlotMachine ticket={ticket} onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })} onWin={win} />
           ) : (
-            <GridTicket ticket={ticket} onProgress={(revealed) => updateTicket(ticket.id, { revealed })} onWin={win} />
+            <GridTicket ticket={ticket} onProgress={(revealed) => saveProgress(ticket.id, { revealed })} onWin={win} />
           )}
         </div>
 

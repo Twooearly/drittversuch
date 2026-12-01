@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SCALE, gradeKey, labelOf, newGrades, normalizeGrade, tierOf } from './grades'
 import { rng } from './rng'
-import { buildGrid3, buildPulls, createDemoTicket, createTicket, isWrapped, migrateTicket, parseEntryDate, stackOrder } from './tickets'
+import { buildGrid3, buildPulls, createDemoTicket, createTicket, isWrapped, migrateTicket, openTicketFor, parseEntryDate, stackOrder } from './tickets'
 import type { ApiModule, Ticket } from './types'
 
 const count = (xs: string[], x: string) => xs.filter((c) => c === x).length
@@ -174,6 +174,16 @@ describe('Stapel', () => {
     const finished = { ...t('fertig', { now: 300 }), done: true }
     const order = stackOrder([newB, fresh1, finished, oldB, started, fresh2]).map((x) => x.moduleNr)
     expect(order).toEqual(['B-mitte', 'N2', 'N1', 'B-alt', 'B-neu'])
+  })
+})
+
+describe('Push-Klick', () => {
+  it('findet nur ein offenes, echtes Los dieses Moduls', () => {
+    const t = createTicket(mod({ module_nr: 'I151, I152' }), { kind: 'grid3', seed: 1 })
+    expect(openTicketFor([t], 'I152')).toBe(t)
+    expect(openTicketFor([t], 'I15')).toBeUndefined()
+    expect(openTicketFor([{ ...t, done: true }], 'I152')).toBeUndefined()
+    expect(openTicketFor([{ ...t, demo: true }], 'I152')).toBeUndefined()
   })
 })
 

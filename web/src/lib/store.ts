@@ -84,6 +84,13 @@ export function updateTicket(id: string, patch: Partial<Ticket>): void {
   update({ tickets: state.tickets.map((t) => (t.id === id ? { ...t, ...patch } : t)) })
 }
 
+/** Fortschritt aus dem offenen Los: kann nur wachsen, auch wenn währenddessen ein anderes Gerät etwas aufgedeckt hat */
+export function saveProgress(id: string, p: { revealed?: boolean[]; pullsDone?: number }): void {
+  const t = state.tickets.find((x) => x.id === id)
+  if (!t) return
+  updateTicket(id, { revealed: t.revealed.map((r, i) => r || !!p.revealed?.[i]), pullsDone: Math.max(t.pullsDone, p.pullsDone ?? 0) })
+}
+
 /** Neue Lose vorn einfügen; ein Los für eine Note, die schon eins hat, kommt nicht doppelt */
 export function addTickets(tickets: Ticket[]): void {
   const have = new Set(state.tickets.filter((t) => !t.demo).map((t) => t.key))

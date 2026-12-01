@@ -12,7 +12,7 @@ vi.mock('./vault', async (original) => ({
 }))
 
 const { ApiError } = await import('./api')
-const { getState, update } = await import('./store')
+const { getState, saveProgress, update } = await import('./store')
 const { forgetSynced, pushAll, sync } = await import('./sync')
 
 const mod: ApiModule = { module_nr: 'I1', title: 't', grade: '1,7', grade_value: 1.7, attempt: 1, status: 'bestanden' }
@@ -73,4 +73,13 @@ it('Abmelden: meldet, wenn der Stand nicht hochgeladen werden konnte; nach einem
   await expect(pushAll()).rejects.toThrow()
   api.putVault.mockRejectedValue(new ApiError('pending'))
   await pushAll()
+})
+
+it('Rubbeln im offenen Los nimmt keinen Fortschritt vom anderen Gerät zurück', async () => {
+  await sync()
+  const [t] = getState().tickets
+  update({ tickets: [{ ...t, revealed: [true, false, false], pullsDone: 3 }] })
+  saveProgress(t.id, { revealed: [false, true, false] })
+  saveProgress(t.id, { pullsDone: 1 })
+  expect(getState().tickets[0]).toMatchObject({ revealed: [true, true, false], pullsDone: 3 })
 })

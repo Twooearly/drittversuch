@@ -109,6 +109,13 @@ export function stackOrder(tickets: readonly Ticket[]): Ticket[] {
     })
 }
 
+/** Das oberste offene Los eines Moduls; eine Nummer kann mehrere durch Komma getrennte enthalten (wie beim Push) */
+export function openTicketFor(tickets: readonly Ticket[], moduleNr: string): Ticket | undefined {
+  const parts = (nr: string) => nr.split(',').map((s) => s.trim())
+  const wanted = new Set(parts(moduleNr))
+  return stackOrder(tickets).find((t) => !t.demo && parts(t.moduleNr).some((nr) => wanted.has(nr)))
+}
+
 /** Noch in der Goldfolie: weder ausgepackt noch angerubbelt (ältere Lose kennen das Feld nicht) */
 export function isWrapped(t: Ticket): boolean {
   return !t.unwrapped && !t.done && !t.revealed.some(Boolean) && t.pullsDone === 0

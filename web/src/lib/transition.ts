@@ -1,4 +1,4 @@
-const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+export const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 type WithTransitions = Document & { startViewTransition?: (update: () => Promise<void>) => unknown }
 

@@ -14,7 +14,6 @@ const push = new Push(config.dataDir, config.vapidSubject)
 await push.init()
 
 const vaults = new Vaults(config.dataDir)
-// Geplant: Mails bei Antrag und Abbruch kommen hier als dritter Parameter dazu (DeletionEvents), siehe README
 const deletions = new Deletions(config.dataDir, vaults)
 await deletions.init()
 
@@ -30,7 +29,7 @@ const watcher = new Watcher({
 
 await app.listen({ port: config.port, host: config.host })
 watcher.start(config.watchIntervalMin)
-const stopDeletions = deletions.start()
+const stopDeletions = deletions.start((message) => app.log.error(message))
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import { calm } from '../lib/transition'
 import type { Ticket, TicketKind } from '../lib/types'
 import { sfx, scratchSound } from '../scratch/audio'
 import { ensurePackFoil, FLAKE_COLORS } from '../scratch/foil'
@@ -22,8 +23,6 @@ const COMMIT = 0.85
 /** So weit (px) darf der Finger auf der Packung links bzw. rechts der Naht ansetzen und abweichen; darüber und darunter ist es egal */
 const GRAB = 38
 const SLIP = 70
-
-export const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Farbe des Loses, das im Riss hervorblitzt */
 const INSIDE: Record<TicketKind, string> = { grid3: '#ffd400', slot: '#ff8ad1' }

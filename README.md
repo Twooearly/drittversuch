@@ -131,7 +131,7 @@ Als Testnutzer lassen sich unter **Einstellungen → Probe-Los** Los-Art und Not
 - **Mails (geplant):** Empfänger ist der CIS-Login der Person – der ist ihre Mailadresse.
   - Beim Löschantrag: Bestätigung, dass in 30 Tagen gelöscht wird und eine erneute Anmeldung das abbricht.
   - Bei erneuter Anmeldung innerhalb der 30 Tage: „Willkommen zurück“-Mail, die Löschung ist abgebrochen.
-  - Haken dafür: `DeletionEvents` (`requested`, `cancelled`) in `server/src/deletion.ts`, eingehängt in `server/src/index.ts`.
+  - Ansatzpunkte: `request` und `cancel` in `server/src/deletion.ts`.
     Der Server kennt den Login bisher nicht; die App müsste ihn beim Antrag mitschicken und der Server ihn bis zur
     Löschung bzw. zum Abbruch beim Antrag speichern. Für die „Willkommen zurück“-Mail reicht das, weil der Abbruch über
     die Ablage-ID dem Antrag zugeordnet wird.
