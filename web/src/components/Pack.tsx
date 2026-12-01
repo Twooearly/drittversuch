@@ -6,6 +6,7 @@ import { ensurePackFoil, FLAKE_COLORS } from '../scratch/foil'
 import { buzz } from '../scratch/haptics'
 import { fx } from '../scratch/particles'
 import { PACK_VARS } from './packShape'
+import { T } from '../texte'
 
 /** Lage der senkrechten Reißnaht (Anteil der Breite, auch als --seam im CSS) und ihre Zacken */
 export const SEAM = 0.82
@@ -281,7 +282,7 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
     <div class={`unwrap ${open ? 'is-open' : ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={letGo} onPointerCancel={letGo}>
       <header class="unwrap-head">
         <button type="button" class="btn btn-ghost btn-sm px-2 text-white" onClick={onBack}>
-          ‹ Lose
+          {T.los.zurueck}
         </button>
       </header>
       <div class="unwrap-stage">
@@ -309,10 +310,10 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
           <span class="pack-guide" />
         </div>
         <p class="unwrap-hint" key={nudge}>
-          {calm ? 'Antippen zum Öffnen' : 'Rechts an der Naht entlang aufreißen'}
+          {calm ? T.packung.hinweisAntippen : T.packung.hinweis}
         </p>
         <button type="button" class="sr-only" onClick={finish}>
-          Packung öffnen
+          {T.packung.oeffnen}
         </button>
       </div>
     </div>

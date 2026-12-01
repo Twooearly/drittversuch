@@ -3,8 +3,8 @@ import { isWrapped } from '../lib/tickets'
 import { go } from '../lib/transition'
 import type { Ticket } from '../lib/types'
 import { buzz } from '../scratch/haptics'
-import { KIND_NAME } from '../screens/TicketScreen'
 import { calm, PackMini } from './Pack'
+import { T } from '../texte'
 
 /** So viel Weg (px) blättert um ein Los weiter */
 const STEP = 190
@@ -29,8 +29,8 @@ let lastId = ''
 let lastIndex = 0
 
 function badgeOf(t: Ticket): string {
-  if (t.revealed.some(Boolean) || t.pullsDone > 0) return 'ANGERUBBELT'
-  return t.backfill ? 'NACHGEHOLT' : 'NEU'
+  if (t.revealed.some(Boolean) || t.pullsDone > 0) return T.stapel.angerubbelt
+  return t.backfill ? T.stapel.nachgeholt : T.stapel.neu
 }
 
 /** Ungerubbelte Lose als Stapel. Wischen blättert endlos im Kreis: hoch schiebt das vorderste hinten unter den Stapel, runter holt das hinterste nach vorn. Antippen öffnet. */
@@ -196,7 +196,7 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
                 class="deck-link"
                 draggable={false}
                 tabIndex={front ? 0 : -1}
-                aria-label={`${isWrapped(t) ? 'Packung öffnen' : 'Weiterrubbeln'}: ${t.title}`}
+                aria-label={isWrapped(t) ? T.stapel.oeffnen(t.title) : T.stapel.weiter(t.title)}
                 onClick={(e) => {
                   e.preventDefault()
                   if (!s.current.moved) go(`#/los/${t.id}`)
@@ -206,10 +206,10 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
                   <PackMini ticket={t} name={front} />
                 ) : (
                   <div class={`ticket-mini ticket-${t.kind}`}>
-                    <p class="font-display text-lg leading-none">{KIND_NAME[t.kind]}</p>
+                    <p class="font-display text-lg leading-none">{T.los.art[t.kind]}</p>
                     <p class="deck-title">{t.title}</p>
                     <p class="mt-1 text-xs opacity-80">{t.moduleNr}</p>
-                    <span class="ticket-mini-cta">Jetzt rubbeln ›</span>
+                    <span class="ticket-mini-cta">{T.stapel.jetztRubbeln}</span>
                   </div>
                 )}
                 <span class="badge badge-secondary absolute -top-2 -right-2 font-bold shadow">{badgeOf(t)}</span>
@@ -220,7 +220,7 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
       </div>
       {last > 0 && (
         <p class="sr-only" aria-live="polite">
-          {current + 1} von {n}
+          {T.stapel.position(current + 1, n)}
         </p>
       )}
     </div>

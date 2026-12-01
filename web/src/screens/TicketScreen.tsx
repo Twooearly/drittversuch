@@ -6,14 +6,8 @@ import { SlotMachine } from '../games/SlotMachine'
 import { getState, update, updateTicket, useStore } from '../lib/store'
 import { isWrapped } from '../lib/tickets'
 import { go, takeMorph } from '../lib/transition'
-import type { Ticket, TicketKind } from '../lib/types'
-
-export const KIND_NAME: Record<TicketKind, string> = {
-  grid3: '3 GEWINNT',
-  slot: 'NOTEN-BANDIT',
-}
-
-const SMALL_PRINT = 'Gewinnchance 1:1. Rechtsweg ausgeschlossen. Teilnahme ab 0 Credits. Kein Umtausch gegen bessere Noten.'
+import type { Ticket } from '../lib/types'
+import { T } from '../texte'
 
 function alreadyWon(t: Ticket): boolean {
   if (t.kind === 'slot') return t.pullsDone >= t.pulls.length
@@ -97,24 +91,24 @@ export function TicketScreen({ id }: { id: string }) {
   return (
     <div class="screen">
       <header class="flex items-center justify-between pb-3">
-        <a href="#/" class="btn btn-ghost btn-sm px-2 text-white">‹ Lose</a>
+        <a href="#/" class="btn btn-ghost btn-sm px-2 text-white">{T.los.zurueck}</a>
         <button
           type="button"
           class="btn btn-ghost btn-sm px-2 text-white"
           onClick={() => update({ settings: { ...settings, sound: !settings.sound } })}
         >
-          {settings.sound ? 'Ton an' : 'Ton aus'}
+          {settings.sound ? T.los.tonAn : T.los.tonAus}
         </button>
       </header>
 
       <article ref={article} class={`ticket ticket-${ticket.kind} ${stage === 'packed' ? 'ticket-packed' : stage === 'emerging' ? 'ticket-emerge' : ''}`}>
         <div class="ticket-head">
-          <p class="font-display text-2xl leading-none">{KIND_NAME[ticket.kind]}</p>
-          <p class="mt-1 text-xs font-bold uppercase tracking-widest opacity-80">Drittversuch · Die Notenlotterie</p>
+          <p class="font-display text-2xl leading-none">{T.los.art[ticket.kind]}</p>
+          <p class="mt-1 text-xs font-bold uppercase tracking-widest opacity-80">{T.los.unterzeile}</p>
         </div>
         <div class="ticket-module">
           <p class="text-[0.65rem] font-bold uppercase tracking-widest opacity-70">
-            Modul {ticket.moduleNr}
+            {T.los.modul(ticket.moduleNr)}
             {ticket.demo ? ' · Probe-Los' : ''}
           </p>
           <p class="font-bold leading-tight">{ticket.title}</p>
@@ -130,7 +124,7 @@ export function TicketScreen({ id }: { id: string }) {
 
         <footer class="ticket-foot">
           <span class="font-mono text-[0.7rem] font-bold">{ticket.serial}</span>
-          <span class="text-[0.55rem] leading-tight opacity-75">{SMALL_PRINT}</span>
+          <span class="text-[0.55rem] leading-tight opacity-75">{T.los.kleingedrucktes}</span>
         </footer>
       </article>
 

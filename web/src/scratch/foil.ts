@@ -1,3 +1,4 @@
+import { T } from '../texte'
 export type FoilTone = 'silver' | 'gold'
 export interface Rect {
   x: number
@@ -43,7 +44,7 @@ export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cell
   g.rotate(-Math.PI / 7)
   g.font = '700 10px system-ui, sans-serif'
   g.fillStyle = tone === 'gold' ? 'rgba(120,70,0,0.16)' : 'rgba(40,50,70,0.13)'
-  const word = 'DRITTVERSUCH ✦ '
+  const word = `${T.app.logo} ✦ `
   const step = g.measureText(word).width
   const reach = Math.hypot(w, h)
   for (let y = -reach, row = 0; y < reach; y += 15, row++) {
@@ -66,7 +67,7 @@ export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cell
     g.setLineDash([])
     g.font = `900 ${Math.round(size * 0.36)}px system-ui, sans-serif`
     g.fillStyle = tone === 'gold' ? 'rgba(120,70,0,0.3)' : 'rgba(40,50,70,0.26)'
-    g.fillText('?', cx, cy + 1)
+    g.fillText(T.rubbeln.feld, cx, cy + 1)
   }
   return c
 }

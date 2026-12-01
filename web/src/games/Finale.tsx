@@ -4,22 +4,18 @@ import type { Ticket, Tier } from '../lib/types'
 import { sfx } from '../scratch/audio'
 import { buzz } from '../scratch/haptics'
 import { fx } from '../scratch/particles'
+import { T } from '../texte'
 
 const PARTY = ['#e4002b', '#ffd400', '#0a5fd6', '#0a9f4d', '#ff7a00', '#ffffff']
 const GOLD = ['#f6c41c', '#fff3a6', '#e0a800', '#ffffff', '#ffd400']
 
-const HEAD: Record<Tier, string> = {
-  jackpot: 'HAUPTGEWINN!',
-  win: 'GEWONNEN!',
-  small: 'KLEINGEWINN',
-  niete: 'NIETE',
-}
+const HEAD: Record<Tier, string> = T.ergebnis.titel
 
 function subline(t: Ticket, tier: Tier): string {
-  if (tier === 'jackpot') return 'Besser wird’s nicht. Rahmen kaufen.'
-  if (tier === 'win') return 'Kann sich sehen lassen.'
-  if (tier === 'small') return 'Bestanden ist bestanden.'
-  return t.attempt >= 2 ? 'Dieses Los war’s leider nicht.' : 'Nächstes Los im 2. Versuch.'
+  if (tier === 'jackpot') return T.ergebnis.jackpot
+  if (tier === 'win') return T.ergebnis.win
+  if (tier === 'small') return T.ergebnis.small
+  return t.attempt >= 2 ? T.ergebnis.nieteSpaeter : T.ergebnis.nieteErster
 }
 
 export function Finale({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
@@ -56,7 +52,7 @@ export function Finale({ ticket, onClose }: { ticket: Ticket; onClose: () => voi
   }, [ticket.id])
 
   return (
-    <div class={`finale finale-${tier}`} role="dialog" aria-label="Dein Ergebnis">
+    <div class={`finale finale-${tier}`} role="dialog" aria-label={T.ergebnis.fenster}>
       {tier !== 'niete' && <div class="finale-rays" />}
       <div class="finale-body">
         <p class="finale-head font-display">{HEAD[tier]}</p>
@@ -65,13 +61,13 @@ export function Finale({ ticket, onClose }: { ticket: Ticket; onClose: () => voi
         <div class="finale-card">
           <p class="font-bold leading-snug">{ticket.title}</p>
           <p class="mt-1 text-sm opacity-80">
-            {[ticket.moduleNr, ticket.status, ticket.attempt > 1 ? `${ticket.attempt}. Versuch` : '', ticket.credits ? `${ticket.credits} Credits` : '']
+            {[ticket.moduleNr, ticket.status, ticket.attempt > 1 ? T.ergebnis.versuch(ticket.attempt) : '', ticket.credits ? T.ergebnis.credits(ticket.credits) : '']
               .filter(Boolean)
               .join(' · ')}
           </p>
         </div>
         <button type="button" class="btn btn-secondary btn-lg mt-6 w-full" onClick={onClose}>
-          Ab in die Sammlung
+          {T.ergebnis.knopf}
         </button>
       </div>
     </div>

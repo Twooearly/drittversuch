@@ -1,0 +1,337 @@
+/**
+ * Alle Texte der App an einer Stelle.
+ *
+ * Ändern: nur den Text zwischen den Anführungszeichen anpassen.
+ * - ${…} sind Platzhalter (Zahl, Note, Modul …): stehen lassen, dürfen aber an eine andere Stelle im Satz.
+ * - `n === 1 ? … : …` heißt: links vom Doppelpunkt die Einzahl, rechts die Mehrzahl.
+ * - „Screenreader“ markiert Texte, die man nicht sieht, die aber vorgelesen werden.
+ *
+ * Nicht hier: Probe-Los (fliegt vor dem Livegang raus), Seriennummer der Lose und Login-Domain (gehören zur Logik).
+ */
+
+const lose = (n: number) => (n === 1 ? 'ein Los' : `${n} Lose`)
+
+export const T = {
+  app: {
+    /** Browser-Tab und Name der installierten App */
+    name: 'Drittversuch',
+    /** Schriftzug auf Startseite und Onboarding, auch Muster auf der Rubbelfolie */
+    logo: 'DRITTVERSUCH',
+    /** Beschreibung der installierten App */
+    beschreibung: 'Deine Noten als Rubbellos',
+  },
+
+  /** Startseite */
+  start: {
+    // Symbole oben rechts: Tooltip und Screenreader
+    notenZeigen: 'Noten zeigen',
+    notenAusblenden: 'Noten ausblenden',
+    aktualisieren: 'Aktualisieren',
+    einstellungen: 'Einstellungen',
+
+    // Kurze Meldung nach dem Aktualisieren
+    nichtsNeues: 'Noch nichts Neues.',
+    neueLose: (n: number) => (n === 1 ? 'Ein neues Los!' : `${n} neue Lose!`),
+
+    stapelTitel: (n: number) => (n === 1 ? 'Ein Los wartet auf dich' : `${n} Lose auf deinem Stapel`),
+    leerTitel: 'Kein Los da',
+    leerText: 'Sobald eine neue Note im CIS steht, bekommst du hier dein Rubbellos. Zum Nachsehen runterziehen.',
+
+    sammlung: 'Sammlung',
+    noteVerdeckt: '?',
+    /** Screenreader */
+    noteAusgeblendet: 'Note ausgeblendet',
+  },
+
+  /** Startseite: das CIS lehnt das gespeicherte Passwort ab */
+  neuAnmelden: {
+    titel: 'Das CIS hat dein Passwort abgelehnt.',
+    text: 'Hast du es geändert? Gib das neue ein – deine Lose und deine Sammlung bleiben erhalten.',
+    feld: (login: string) => `Neues Passwort für ${login}`,
+    knopf: 'Neu anmelden',
+  },
+
+  /** Startseite: Hinweis auf Benachrichtigungen */
+  pushHinweis: {
+    unsicher: 'Benachrichtigungen brauchen eine sichere Verbindung (https). Über diese Adresse geht nur das Rubbeln.',
+    iphone: 'Für Benachrichtigungen: Teilen-Menü → „Zum Home-Bildschirm“, dann Drittversuch von dort öffnen.',
+    nichtMoeglich: 'Dieser Browser kann keine Benachrichtigungen. Schau einfach ab und zu rein.',
+    angebot: 'Lass dich benachrichtigen, sobald ein neues Los da ist.',
+    knopf: 'Einschalten',
+  },
+
+  /** Stapel auf der Startseite */
+  stapel: {
+    // Schildchen an der Ecke
+    angerubbelt: 'ANGERUBBELT',
+    nachgeholt: 'NACHGEHOLT',
+    neu: 'NEU',
+    jetztRubbeln: 'Jetzt rubbeln ›',
+    /** Screenreader */
+    oeffnen: (modul: string) => `Packung öffnen: ${modul}`,
+    /** Screenreader */
+    weiter: (modul: string) => `Weiterrubbeln: ${modul}`,
+    /** Screenreader */
+    position: (i: number, n: number) => `${i} von ${n}`,
+  },
+
+  /** Packung aufreißen */
+  packung: {
+    hinweis: 'Rechts an der Naht entlang aufreißen',
+    /** Statt dessen, wenn auf dem Gerät „Bewegung reduzieren“ an ist */
+    hinweisAntippen: 'Antippen zum Öffnen',
+    /** Screenreader */
+    oeffnen: 'Packung öffnen',
+  },
+
+  /** Das Los selbst */
+  los: {
+    zurueck: '‹ Lose',
+    tonAn: 'Ton an',
+    tonAus: 'Ton aus',
+    /** Namen der Los-Arten */
+    art: {
+      grid3: '3 GEWINNT',
+      slot: 'NOTEN-BANDIT',
+    },
+    unterzeile: 'Drittversuch · Die Notenlotterie',
+    modul: (nr: string) => `Modul ${nr}`,
+    kleingedrucktes: 'Gewinnchance 1:1. Rechtsweg ausgeschlossen. Teilnahme ab 0 Credits. Kein Umtausch gegen bessere Noten.',
+  },
+
+  /** 3 Gewinnt */
+  rubbeln: {
+    anleitung: 'Rubbel 3 gleiche Noten frei – das ist deine.',
+    zweimal: (note: string) => `Zweimal ${note} – fehlt noch eine!`,
+    /** Zeichen auf jedem Feld der Folie */
+    feld: '?',
+  },
+
+  /** Noten-Bandit */
+  bandit: {
+    start: 'Zieh den Hebel!',
+    /** Beim Fortsetzen eines angefangenen Loses */
+    weiter: 'Nochmal ziehen!',
+    /** Zwei Gleiche: zufällig einer davon (beliebig viele möglich) */
+    knapp: ['Knapp daneben!', 'Fast …', 'So nah dran!', 'Nochmal ziehen!'],
+    /** Drei verschiedene */
+    nichts: 'Gar nichts. Nochmal!',
+    anleitung: 'Drei gleiche Noten = deine Note.',
+    zuege: (n: number) => `Züge bisher: ${n}`,
+    /** Auf jeder Walze vor dem ersten Zug */
+    walze: '?',
+    /** Screenreader */
+    hebel: 'Hebel ziehen',
+  },
+
+  /** Ergebnis nach dem Rubbeln */
+  ergebnis: {
+    titel: {
+      jackpot: 'HAUPTGEWINN!',
+      win: 'GEWONNEN!',
+      small: 'KLEINGEWINN',
+      niete: 'NIETE',
+    },
+    jackpot: 'Besser wird’s nicht. Rahmen kaufen.',
+    win: 'Kann sich sehen lassen.',
+    small: 'Bestanden ist bestanden.',
+    nieteErster: 'Nächstes Los im 2. Versuch.',
+    nieteSpaeter: 'Dieses Los war’s leider nicht.',
+    versuch: (n: number) => `${n}. Versuch`,
+    credits: (n: string | number) => `${n} Credits`,
+    knopf: 'Ab in die Sammlung',
+    /** Screenreader */
+    fenster: 'Dein Ergebnis',
+  },
+
+  /** Nach dem Klick auf eine Benachrichtigung */
+  unterwegs: {
+    laedt: 'Dein Los wird gedruckt …',
+    wartetTitel: 'Dein Los ist noch im Druck',
+    wartetText: 'Die Note ist bei dir noch nicht eingetragen. Versuch es gleich nochmal.',
+    /** Darunter steht die Fehlermeldung */
+    fehlerTitel: 'Druckerstau',
+    nochmal: 'Nochmal nachsehen',
+    zurueck: 'Zurück',
+  },
+
+  onboarding: {
+    slogan: 'Deine Noten. Als Rubbellos.',
+
+    /** Hinweis, wenn man wegen einer Löschung abgemeldet wurde */
+    beendet: {
+      requested: 'Löschung beantragt. In 30 Tagen werden deine Daten vom Server gelöscht. Meldest du dich vorher wieder an, wird die Löschung abgebrochen.',
+      pending: 'Du wurdest abgemeldet, weil die Löschung deiner Daten beantragt wurde. Meldest du dich innerhalb von 30 Tagen wieder an, wird sie abgebrochen.',
+      gone: 'Deine Daten wurden wie beantragt vom Server gelöscht. Du kannst jederzeit neu anfangen.',
+    },
+
+    /** Schritt 1, nur iPhone */
+    installieren: {
+      titel: 'Erst installieren',
+      text: 'Damit dich Drittversuch benachrichtigen kann, muss die App auf deinem Home-Bildschirm liegen:',
+      schritte: ['Unten auf das Teilen-Symbol tippen', '„Zum Home-Bildschirm“ wählen', 'Drittversuch vom Home-Bildschirm öffnen'],
+      code: 'Dein Einladungscode für gleich:',
+      /** Screenreader */
+      kopieren: 'Code kopieren',
+      /** Screenreader */
+      kopiert: 'Code kopiert',
+      ueberspringen: 'Ohne Benachrichtigungen im Browser weitermachen',
+    },
+
+    /** Schritt 2 */
+    code: {
+      titel: 'Einladungscode',
+      text: 'Den Code bekommst du von der Person, die Drittversuch für deine Zenturie betreibt.',
+      feld: 'Code',
+      knopf: 'Weiter',
+    },
+
+    /** Schritt 3 */
+    login: {
+      /** Auch Screenreader am Eingabefeld */
+      titel: 'CIS-Login',
+      text: 'Dein Login bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch. Deine Lose speichert er nur verschlüsselt, damit du sie auf jedem Gerät hast.',
+      passwort: 'Passwort',
+      knopf: 'Anmelden',
+      laedt: 'Das CIS braucht ein paar Sekunden …',
+      ungueltig: (beispiel: string) => `Dein CIS-Login ist deine Hochschul-Mail, z. B. ${beispiel}.`,
+    },
+
+    /** Schritt 4 */
+    angemeldet: {
+      titel: 'Angemeldet',
+      abgebrochen: (offen: number, fertig: number) =>
+        `Willkommen zurück! Die Löschung ist abgebrochen, dein Stand ist wieder da: ${lose(offen)} auf dem Stapel, ${fertig} in der Sammlung.`,
+      zurueck: (offen: number, fertig: number) =>
+        `Willkommen zurück! Dein Stand von deinen anderen Geräten ist da: ${lose(offen)} auf dem Stapel, ${fertig} in der Sammlung.`,
+      keineNoten: 'Im CIS steht noch keine Note. Für jede neue bekommst du ein Rubbellos.',
+      noten: (n: number) =>
+        n === 1
+          ? 'Für deine bisherige Note liegt ein Los auf deinem Stapel – und für jede neue kommt eins dazu.'
+          : `Für deine ${n} bisherigen Noten liegen ${n} Lose auf deinem Stapel – und für jede neue kommt eins dazu.`,
+      installieren: 'Drittversuch installieren',
+      pushKnopf: 'Benachrichtigungen einschalten',
+      pushNichtMoeglich: 'Dieser Browser kann keine Benachrichtigungen – schau einfach ab und zu rein.',
+      spaeter: 'Später',
+    },
+
+    /** Schritt 5 */
+    fertig: {
+      titel: 'Alles bereit',
+      text: (n: number) => `${n === 1 ? 'Dein Los wartet.' : `${n} Lose warten.`} Viel Glück beim Rubbeln!`,
+      knopf: 'Zum Stapel',
+    },
+  },
+
+  einstellungen: {
+    /** Tooltip am Pfeil */
+    zurueck: 'Zurück',
+    /** Screenreader */
+    zurueckZuLosen: 'Zurück zu den Losen',
+    titel: 'Einstellungen',
+    ton: 'Ton',
+    vibration: 'Vibration',
+    nurAndroid: 'Nur auf Android',
+
+    push: {
+      titel: 'Benachrichtigungen',
+      gesperrt: 'Nur als installierte App möglich',
+      text: 'Meldung, sobald ein neues Los da ist.',
+      testKnopf: 'Test-Benachrichtigung schicken',
+      testGesendet: (fuer: string, wo: string) =>
+        `Ist unterwegs und sollte in ein paar Sekunden da sein. Nichts gekommen? Dann sind Mitteilungen für ${fuer} im System ausgeschaltet: ${wo}`,
+      // Werden oben für „fuer“ eingesetzt
+      fuerApp: 'Drittversuch',
+      fuerBrowser: 'diesen Browser',
+      /** Werden oben für „wo“ eingesetzt */
+      wo: {
+        iphone: 'Einstellungen → Mitteilungen → Drittversuch.',
+        android: 'Einstellungen → Apps → dein Browser → Benachrichtigungen.',
+        mac: 'Systemeinstellungen → Mitteilungen → dein Browser, und kein Fokus-Modus an.',
+        windows: 'Einstellungen → System → Benachrichtigungen → dein Browser.',
+        sonst: 'Schau in den Benachrichtigungs-Einstellungen deines Systems nach.',
+      },
+      testFehler: 'Das hat nicht geklappt. Schalte Benachrichtigungen aus und wieder ein.',
+    },
+
+    daten: {
+      titel: 'Deine Daten',
+      text: 'Dein Login bleibt auf diesem Gerät, deine Lose liegen verschlüsselt auf dem Server.',
+      mehr: 'Mehr dazu',
+      angemeldetAls: (login: string) => `Angemeldet als ${login}`,
+      abmelden: 'Abmelden',
+      loeschen: 'Löschung beantragen',
+    },
+
+    /** Knöpfe in den Fenstern */
+    abbrechen: 'Abbrechen',
+    schliessen: 'Schließen',
+
+    /** Fenster „Mehr dazu“: je Absatz der fette Anfang und der Rest */
+    datenFenster: {
+      titel: 'Was mit deinen Daten passiert',
+      absaetze: [
+        {
+          fett: 'Dein CIS-Login',
+          rest: 'bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch und speichert ihn nicht.',
+        },
+        {
+          fett: 'Deine Lose und deine Sammlung',
+          rest: 'liegen zusätzlich verschlüsselt auf dem Server, damit du auf jedem Gerät denselben Stand hast. Den Schlüssel hat nur, wer deinen CIS-Login kennt.',
+        },
+        {
+          fett: 'Für Benachrichtigungen',
+          rest: 'kennt der Server die Adresse dieses Geräts und die Nummern deiner Module – keine Noten, keinen Namen.',
+        },
+      ],
+    },
+
+    abmeldenFenster: {
+      titel: 'Abmelden?',
+      absaetze: [
+        'Login, Lose und Sammlung werden von diesem Gerät gelöscht.',
+        'Auf dem Server bleibt die verschlüsselte Kopie. Meldest du dich wieder an, ist alles zurück.',
+      ],
+      knopf: 'Abmelden',
+    },
+
+    loeschenFenster: {
+      titel: 'Löschung beantragen?',
+      absaetze: [
+        'Du wirst auf allen Geräten abgemeldet. In 30 Tagen werden deine Lose und deine Sammlung vom Server gelöscht.',
+        'Meldest du dich vorher wieder an, wird die Löschung abgebrochen und alles ist wieder da.',
+      ],
+      knopf: 'Löschung beantragen',
+    },
+  },
+
+  /** Fehlermeldungen */
+  fehler: {
+    login: 'Benutzername oder Passwort stimmen nicht.',
+    code: 'Der Einladungscode ist ungültig.',
+    cis: 'Das CIS antwortet gerade nicht. Versuch es gleich nochmal.',
+    rate: 'Zu viele Versuche. Warte kurz.',
+    network: 'Keine Verbindung zum Drittversuch-Server.',
+    gone: 'Deine Daten wurden gelöscht.',
+    pending: 'Die Löschung deiner Daten ist beantragt.',
+  },
+
+  /** Fehler beim Einschalten der Benachrichtigungen */
+  pushFehler: {
+    blockiert: 'Benachrichtigungen sind blockiert. Erlaube sie in den Browser- bzw. Handy-Einstellungen.',
+    /** Nur beim Entwickeln zu sehen */
+    dev: 'Im Dev-Modus gibt es keine Benachrichtigungen – erst im gebauten Stand.',
+    nichtMoeglich: 'Hier sind keine Benachrichtigungen möglich.',
+    sonst: 'Das hat nicht geklappt. Versuch es nochmal.',
+  },
+
+  /** Die Benachrichtigungen selbst */
+  push: {
+    titel: 'Neues Rubbellos! 🎟️',
+    text: (modul: string) => `${modul} – jetzt freirubbeln.`,
+    /** Falls der Modulname fehlt */
+    textOhneModul: 'Eine neue Note wartet auf dich.',
+    testTitel: 'Drittversuch-Test 🔔',
+    testText: 'Benachrichtigungen funktionieren. So meldet sich Drittversuch bei einer neuen Note.',
+  },
+}

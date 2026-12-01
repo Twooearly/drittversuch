@@ -1,5 +1,6 @@
 import { deleteSubscription, getConfig, saveSubscription, sendTestPush } from './api'
 import { getState, update } from './store'
+import { T } from '../texte'
 
 export function pushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
@@ -25,10 +26,10 @@ export type PushResult = 'ok' | 'denied' | 'unsupported' | 'error'
 
 /** Text, wenn das Einschalten nicht geklappt hat */
 export function pushProblem(result: Exclude<PushResult, 'ok'>): string {
-  if (result === 'denied') return 'Benachrichtigungen sind blockiert. Erlaube sie in den Browser- bzw. Handy-Einstellungen.'
-  if (result === 'unsupported' && import.meta.env.DEV) return 'Im Dev-Modus gibt es keine Benachrichtigungen – erst im gebauten Stand.'
-  if (result === 'unsupported') return 'Hier sind keine Benachrichtigungen möglich.'
-  return 'Das hat nicht geklappt. Versuch es nochmal.'
+  if (result === 'denied') return T.pushFehler.blockiert
+  if (result === 'unsupported' && import.meta.env.DEV) return T.pushFehler.dev
+  if (result === 'unsupported') return T.pushFehler.nichtMoeglich
+  return T.pushFehler.sonst
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

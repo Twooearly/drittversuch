@@ -8,6 +8,7 @@ import { update, useStore } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
 import { stackOrder } from '../lib/tickets'
 import { Stack } from '../components/Stack'
+import { T } from '../texte'
 
 function when(ts?: number): string {
   return ts ? new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
@@ -35,14 +36,14 @@ function ReLogin() {
 
   return (
     <form class="panel mb-4" onSubmit={submit}>
-      <p class="font-bold">Das CIS hat dein Passwort abgelehnt.</p>
-      <p class="mt-1 text-sm">Hast du es geändert? Gib das neue ein – deine Lose und deine Sammlung bleiben erhalten.</p>
+      <p class="font-bold">{T.neuAnmelden.titel}</p>
+      <p class="mt-1 text-sm">{T.neuAnmelden.text}</p>
       <input
         class="input mt-3 w-full"
         type="password"
         value={pass}
         onInput={(e) => setPass(e.currentTarget.value)}
-        placeholder={`Neues Passwort für ${creds.user}`}
+        placeholder={T.neuAnmelden.feld(creds.user)}
         autocomplete="current-password"
         required
       />
@@ -52,7 +53,7 @@ function ReLogin() {
         </p>
       )}
       <button class="btn btn-primary mt-3 w-full" disabled={busy}>
-        {busy ? <span class="loading loading-spinner loading-sm" /> : 'Neu anmelden'}
+        {busy ? <span class="loading loading-spinner loading-sm" /> : T.neuAnmelden.knopf}
       </button>
     </form>
   )
@@ -67,17 +68,17 @@ function PushBanner() {
     return (
       <div class="alert alert-warning mb-4 text-sm">
         {!isSecureContext
-          ? 'Benachrichtigungen brauchen eine sichere Verbindung (https). Über diese Adresse geht nur das Rubbeln.'
+          ? T.pushHinweis.unsicher
           : isIOS() && !isStandalone()
-          ? 'Für Benachrichtigungen: Teilen-Menü → „Zum Home-Bildschirm“, dann Drittversuch von dort öffnen.'
-          : 'Dieser Browser kann keine Benachrichtigungen. Schau einfach ab und zu rein.'}
+          ? T.pushHinweis.iphone
+          : T.pushHinweis.nichtMoeglich}
       </div>
     )
   }
   return (
     <div class="alert mb-4 flex-col items-stretch gap-2 text-sm sm:flex-row sm:items-center">
       <span>
-        {state === 'idle' || state === 'busy' ? 'Lass dich benachrichtigen, sobald ein neues Los da ist.' : pushProblem(state)}
+        {state === 'idle' || state === 'busy' ? T.pushHinweis.angebot : pushProblem(state)}
       </span>
       <button
         type="button"
@@ -89,7 +90,7 @@ function PushBanner() {
           setState(result === 'ok' ? 'idle' : result)
         }}
       >
-        {state === 'busy' ? <span class="loading loading-spinner loading-xs" /> : 'Einschalten'}
+        {state === 'busy' ? <span class="loading loading-spinner loading-xs" /> : T.pushHinweis.knopf}
       </button>
     </div>
   )
@@ -109,7 +110,7 @@ export function Home() {
     setNote('')
     try {
       const n = await sync()
-      setNote(n === 0 ? 'Noch nichts Neues.' : n === 1 ? 'Ein neues Los!' : `${n} neue Lose!`)
+      setNote(n === 0 ? T.start.nichtsNeues : T.start.neueLose(n))
     } catch (e) {
       setNote(ERROR_TEXT[syncErrorKind(e)])
     }
@@ -135,25 +136,25 @@ export function Home() {
       <header class="flex items-center justify-between pb-4">
         <div class="brand">
           <img src="/favicon.svg" alt="" class="brand-los" />
-          <h1 class="logo font-display">DRITTVERSUCH</h1>
+          <h1 class="logo font-display">{T.app.logo}</h1>
         </div>
         <nav class="flex items-center gap-1 text-white">
           <button
             type="button"
             class="icon-btn"
             aria-pressed={hidden}
-            aria-label={hidden ? 'Noten zeigen' : 'Noten ausblenden'}
-            title={hidden ? 'Noten zeigen' : 'Noten ausblenden'}
+            aria-label={hidden ? T.start.notenZeigen : T.start.notenAusblenden}
+            title={hidden ? T.start.notenZeigen : T.start.notenAusblenden}
             onClick={() => update({ settings: { ...settings, hideGrades: !hidden } })}
           >
             {hidden ? <EyeOffIcon /> : <EyeIcon />}
           </button>
-          <button type="button" class="icon-btn" aria-label="Aktualisieren" title="Aktualisieren" disabled={busy} onClick={refresh}>
+          <button type="button" class="icon-btn" aria-label={T.start.aktualisieren} title={T.start.aktualisieren} disabled={busy} onClick={refresh}>
             <span class={busy ? 'is-spinning' : ''}>
               <RefreshIcon />
             </span>
           </button>
-          <a href="#/einstellungen" class="icon-btn" aria-label="Einstellungen" title="Einstellungen">
+          <a href="#/einstellungen" class="icon-btn" aria-label={T.start.einstellungen} title={T.start.einstellungen}>
             <GearIcon />
           </a>
         </nav>
@@ -171,7 +172,7 @@ export function Home() {
       {open.length > 0 ? (
         <section>
           <h2 class="section-title">
-            {open.length === 1 ? 'Ein Los wartet auf dich' : `${open.length} Lose auf deinem Stapel`}
+            {T.start.stapelTitel(open.length)}
           </h2>
           <div class="pt-2">
             <Stack tickets={open} />
@@ -179,21 +180,21 @@ export function Home() {
         </section>
       ) : (
         <section class="panel text-center">
-          <p class="font-display text-xl">Kein Los da</p>
-          <p class="mt-1 text-sm opacity-80">Sobald eine neue Note im CIS steht, bekommst du hier dein Rubbellos. Zum Nachsehen runterziehen.</p>
+          <p class="font-display text-xl">{T.start.leerTitel}</p>
+          <p class="mt-1 text-sm opacity-80">{T.start.leerText}</p>
         </section>
       )}
 
       {done.length > 0 && (
         <section class="mt-8">
-          <h2 class="section-title">Sammlung</h2>
+          <h2 class="section-title">{T.start.sammlung}</h2>
           <ul class="panel divide-y divide-base-300 p-0">
             {done.map((t) => (
               <li key={t.id}>
                 <a href={`#/los/${t.id}`} class="flex items-center gap-3 px-4 py-3">
                   {hidden ? (
-                    <span class="grade-chip grade-hidden font-display" aria-label="Note ausgeblendet">
-                      ?
+                    <span class="grade-chip grade-hidden font-display" aria-label={T.start.noteAusgeblendet}>
+                      {T.start.noteVerdeckt}
                     </span>
                   ) : (
                     <span class={`grade-chip grade-${tierOf(t.value, t.status)} font-display`}>{t.label}</span>

@@ -2,10 +2,13 @@ import { defineConfig } from 'vite'
 import preact from '@preact/preset-vite'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { T } from './src/texte.ts'
 
 export default defineConfig({
   plugins: [
     preact(),
+    // Der App-Name in index.html kommt wie alle Texte aus texte.ts
+    { name: 'app-name', transformIndexHtml: (html) => html.replaceAll('%APP_NAME%', T.app.name) },
     tailwindcss(),
     VitePWA({
       strategies: 'injectManifest',
@@ -14,9 +17,9 @@ export default defineConfig({
       injectRegister: false,
       injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,svg}'] },
       manifest: {
-        name: 'Drittversuch',
-        short_name: 'Drittversuch',
-        description: 'Deine Noten als Rubbellos',
+        name: T.app.name,
+        short_name: T.app.name,
+        description: T.app.beschreibung,
         lang: 'de',
         display: 'standalone',
         orientation: 'portrait',

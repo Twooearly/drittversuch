@@ -3,6 +3,7 @@ import { SCALE } from '../lib/grades'
 import type { Ticket } from '../lib/types'
 import { sfx } from '../scratch/audio'
 import { buzz } from '../scratch/haptics'
+import { T } from '../texte'
 
 interface Props {
   ticket: Ticket
@@ -16,7 +17,6 @@ function other(before: string, after: string): string {
   return pool[Math.floor(Math.random() * pool.length)]
 }
 
-const MISS_TEXT = ['Knapp daneben!', 'Fast …', 'So nah dran!', 'Nochmal ziehen!']
 const LEVER_TRAVEL = 96
 
 /** Einarmiger Bandit: ziehen, bis drei Gleiche stehen. Die Ergebnisse stehen im Los fest. */
@@ -25,12 +25,12 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
   const knob = useRef<HTMLButtonElement>(null)
   const pulls = useRef(ticket.pullsDone)
   const [spinning, setSpinning] = useState(false)
-  const [message, setMessage] = useState(ticket.pullsDone ? 'Nochmal ziehen!' : 'Zieh den Hebel!')
+  const [message, setMessage] = useState(ticket.pullsDone ? T.bandit.weiter : T.bandit.start)
   const [shake, setShake] = useState(false)
   const [won, setWon] = useState(false)
   const timers = useRef<number[]>([])
 
-  const showing = (): string[] => (pulls.current > 0 ? ticket.pulls[pulls.current - 1] : ['?', '?', '?'])
+  const showing = (): string[] => (pulls.current > 0 ? ticket.pulls[pulls.current - 1] : [T.bandit.walze, T.bandit.walze, T.bandit.walze])
 
   useEffect(() => {
     showing().forEach((label, i) => setStrip(i, [label]))
@@ -108,7 +108,7 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
     } else {
       const shown = ticket.pulls[pulls.current - 1]
       const hasPair = new Set(shown).size < 3
-      setMessage(hasPair ? MISS_TEXT[Math.floor(Math.random() * MISS_TEXT.length)] : 'Gar nichts. Nochmal!')
+      setMessage(hasPair ? T.bandit.knapp[Math.floor(Math.random() * T.bandit.knapp.length)] : T.bandit.nichts)
       setShake(true)
       sfx.miss()
       buzz([15, 50, 15])
@@ -168,7 +168,7 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
             ref={knob}
             type="button"
             class="lever-knob"
-            aria-label="Hebel ziehen"
+            aria-label={T.bandit.hebel}
             disabled={spinning || won}
             onPointerDown={onDown}
             onPointerMove={onMove}
@@ -181,7 +181,7 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
         {message || (spinning ? ' ' : '')}
       </p>
       <p class="text-center text-xs opacity-70">
-        Drei gleiche Noten = deine Note. {pulls.current > 0 && !won ? `Züge bisher: ${pulls.current}` : ''}
+        {T.bandit.anleitung} {pulls.current > 0 && !won ? T.bandit.zuege(pulls.current) : ''}
       </p>
     </div>
   )

@@ -6,6 +6,7 @@ import { enablePush, isIOS, isStandalone, pushProblem, pushSupported } from '../
 import { addTickets, getState, update } from '../lib/store'
 import { END_NOTICE, type EndReason, sync, syncErrorKind, takeCancelledDeletion } from '../lib/sync'
 import { createDemoTicket, stackOrder } from '../lib/tickets'
+import { T } from '../texte'
 
 type Step = 'install' | 'code' | 'login' | 'push' | 'demo'
 
@@ -33,7 +34,7 @@ function CopyCode({ code }: { code: string }) {
     }
   }
   return (
-    <button type="button" class={`copy-chip mt-2 ${copied ? 'is-copied' : ''}`} onClick={copy} aria-label={copied ? 'Code kopiert' : 'Code kopieren'}>
+    <button type="button" class={`copy-chip mt-2 ${copied ? 'is-copied' : ''}`} onClick={copy} aria-label={copied ? T.onboarding.installieren.kopiert : T.onboarding.installieren.kopieren}>
       {copied ? <CheckIcon /> : <CopyIcon />}
       <span id="invite-code" class="font-mono">
         {code}
@@ -42,11 +43,7 @@ function CopyCode({ code }: { code: string }) {
   )
 }
 
-const ENDED_TEXT: Record<EndReason, string> = {
-  requested: 'Löschung beantragt. In 30 Tagen werden deine Daten vom Server gelöscht. Meldest du dich vorher wieder an, wird die Löschung abgebrochen.',
-  pending: 'Du wurdest abgemeldet, weil die Löschung deiner Daten beantragt wurde. Meldest du dich innerhalb von 30 Tagen wieder an, wird sie abgebrochen.',
-  gone: 'Deine Daten wurden wie beantragt vom Server gelöscht. Du kannst jederzeit neu anfangen.',
-}
+const ENDED_TEXT: Record<EndReason, string> = T.onboarding.beendet
 
 export function Onboarding() {
   // Auf dem iPhone hat die installierte App einen eigenen Speicher: erst installieren, dann anmelden
@@ -104,7 +101,7 @@ export function Onboarding() {
     const login = normalizeLogin(user)
     setUser(login)
     if (!isValidLogin(login)) {
-      setError(`Dein CIS-Login ist deine Hochschul-Mail, z. B. ${LOGIN_EXAMPLE}.`)
+      setError(T.onboarding.login.ungueltig(LOGIN_EXAMPLE))
       return
     }
     void run(async () => {
@@ -134,8 +131,8 @@ export function Onboarding() {
     <div class="screen flex min-h-dvh flex-col justify-center">
       <div class="pb-6 text-center text-white">
         <img src="/favicon.svg" alt="" class="mx-auto mb-3 w-32" />
-        <h1 class="logo font-display text-5xl">DRITTVERSUCH</h1>
-        <p class="mt-2 font-bold">Deine Noten. Als Rubbellos.</p>
+        <h1 class="logo font-display text-5xl">{T.app.logo}</h1>
+        <p class="mt-2 font-bold">{T.onboarding.slogan}</p>
       </div>
 
       {ended && step !== 'push' && step !== 'demo' && (
@@ -147,34 +144,34 @@ export function Onboarding() {
       <div class="panel">
         {step === 'install' && (
           <>
-            <h2 class="font-display text-xl">Erst installieren</h2>
-            <p class="mt-2 text-sm">Damit dich Drittversuch benachrichtigen kann, muss die App auf deinem Home-Bildschirm liegen:</p>
+            <h2 class="font-display text-xl">{T.onboarding.installieren.titel}</h2>
+            <p class="mt-2 text-sm">{T.onboarding.installieren.text}</p>
             <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm font-bold">
-              <li>Unten auf das Teilen-Symbol tippen</li>
-              <li>„Zum Home-Bildschirm“ wählen</li>
-              <li>Drittversuch vom Home-Bildschirm öffnen</li>
+              {T.onboarding.installieren.schritte.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
             </ol>
             {code && (
               <>
-                <p class="mt-3 text-sm">Dein Einladungscode für gleich:</p>
+                <p class="mt-3 text-sm">{T.onboarding.installieren.code}</p>
                 <CopyCode code={code} />
               </>
             )}
             <button type="button" class="btn btn-ghost btn-sm mt-4 w-full" onClick={() => setStep(code ? 'login' : 'code')}>
-              Ohne Benachrichtigungen im Browser weitermachen
+              {T.onboarding.installieren.ueberspringen}
             </button>
           </>
         )}
 
         {step === 'code' && (
           <form onSubmit={submitCode}>
-            <h2 class="font-display text-xl">Einladungscode</h2>
-            <p class="mt-2 text-sm">Den Code bekommst du von der Person, die Drittversuch für deine Zenturie betreibt.</p>
+            <h2 class="font-display text-xl">{T.onboarding.code.titel}</h2>
+            <p class="mt-2 text-sm">{T.onboarding.code.text}</p>
             <input
               class="input mt-4 w-full font-mono"
               value={code}
               onInput={(e) => setCode(e.currentTarget.value)}
-              placeholder="Code"
+              placeholder={T.onboarding.code.feld}
               autocapitalize="off"
               autocomplete="off"
               required
@@ -185,24 +182,23 @@ export function Onboarding() {
               </p>
             )}
             <button class="btn btn-primary mt-4 w-full" disabled={busy}>
-              {busy ? <span class="loading loading-spinner loading-sm" /> : 'Weiter'}
+              {busy ? <span class="loading loading-spinner loading-sm" /> : T.onboarding.code.knopf}
             </button>
           </form>
         )}
 
         {step === 'login' && (
           <form onSubmit={submitLogin}>
-            <h2 class="font-display text-xl">CIS-Login</h2>
+            <h2 class="font-display text-xl">{T.onboarding.login.titel}</h2>
             <p class="mt-2 text-sm">
-              Dein Login bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch. Deine Lose speichert er nur
-              verschlüsselt, damit du sie auf jedem Gerät hast.
+              {T.onboarding.login.text}
             </p>
             <input
               class="input mt-4 w-full"
               value={user}
               onInput={(e) => setUser(e.currentTarget.value)}
               placeholder={LOGIN_EXAMPLE}
-              aria-label="CIS-Login"
+              aria-label={T.onboarding.login.titel}
               type="text"
               inputMode="email"
               autocapitalize="off"
@@ -216,7 +212,7 @@ export function Onboarding() {
               type="password"
               value={pass}
               onInput={(e) => setPass(e.currentTarget.value)}
-              placeholder="Passwort"
+              placeholder={T.onboarding.login.passwort}
               autocomplete="current-password"
               required
             />
@@ -226,25 +222,23 @@ export function Onboarding() {
               </p>
             )}
             <button class="btn btn-primary mt-4 w-full" disabled={busy}>
-              {busy ? <span class="loading loading-spinner loading-sm" /> : 'Anmelden'}
+              {busy ? <span class="loading loading-spinner loading-sm" /> : T.onboarding.login.knopf}
             </button>
-            {busy && <p class="mt-2 text-center text-xs opacity-70">Das CIS braucht ein paar Sekunden …</p>}
+            {busy && <p class="mt-2 text-center text-xs opacity-70">{T.onboarding.login.laedt}</p>}
           </form>
         )}
 
         {step === 'push' && (
           <>
-            <h2 class="font-display text-xl">Angemeldet</h2>
+            <h2 class="font-display text-xl">{T.onboarding.angemeldet.titel}</h2>
             <p class="mt-2 text-sm">
               {cancelled
-                ? `Willkommen zurück! Die Löschung ist abgebrochen, dein Stand ist wieder da: ${restored?.open === 1 ? 'ein Los' : `${restored?.open ?? 0} Lose`} auf dem Stapel, ${restored?.done ?? 0} in der Sammlung.`
+                ? T.onboarding.angemeldet.abgebrochen(restored?.open ?? 0, restored?.done ?? 0)
                 : restored
-                ? `Willkommen zurück! Dein Stand von deinen anderen Geräten ist da: ${restored.open === 1 ? 'ein Los' : `${restored.open} Lose`} auf dem Stapel, ${restored.done} in der Sammlung.`
-                : count === 0
-                ? 'Im CIS steht noch keine Note. Für jede neue bekommst du ein Rubbellos.'
-                : count === 1
-                  ? 'Für deine bisherige Note liegt ein Los auf deinem Stapel – und für jede neue kommt eins dazu.'
-                  : `Für deine ${count} bisherigen Noten liegen ${count} Lose auf deinem Stapel – und für jede neue kommt eins dazu.`}
+                  ? T.onboarding.angemeldet.zurueck(restored.open, restored.done)
+                  : count === 0
+                    ? T.onboarding.angemeldet.keineNoten
+                    : T.onboarding.angemeldet.noten(count)}
             </p>
             {canInstall && !isStandalone() && (
               <button
@@ -255,7 +249,7 @@ export function Onboarding() {
                   setCanInstall(false)
                 }}
               >
-                Drittversuch installieren
+                {T.onboarding.angemeldet.installieren}
               </button>
             )}
             {error && (
@@ -276,25 +270,25 @@ export function Onboarding() {
                   })
                 }
               >
-                {busy ? <span class="loading loading-spinner loading-sm" /> : 'Benachrichtigungen einschalten'}
+                {busy ? <span class="loading loading-spinner loading-sm" /> : T.onboarding.angemeldet.pushKnopf}
               </button>
             ) : (
-              <p class="mt-3 text-sm opacity-80">Dieser Browser kann keine Benachrichtigungen – schau einfach ab und zu rein.</p>
+              <p class="mt-3 text-sm opacity-80">{T.onboarding.angemeldet.pushNichtMoeglich}</p>
             )}
             <button type="button" class="btn btn-ghost btn-sm mt-2 w-full" onClick={() => setStep('demo')}>
-              Später
+              {T.onboarding.angemeldet.spaeter}
             </button>
           </>
         )}
 
         {step === 'demo' && (
           <>
-            <h2 class="font-display text-xl">Alles bereit</h2>
+            <h2 class="font-display text-xl">{T.onboarding.fertig.titel}</h2>
             {count > 0 ? (
               <>
-                <p class="mt-2 text-sm">{count === 1 ? 'Dein Los wartet.' : `${count} Lose warten.`} Viel Glück beim Rubbeln!</p>
+                <p class="mt-2 text-sm">{T.onboarding.fertig.text(count)}</p>
                 <button type="button" class="btn btn-primary btn-lg mt-4 w-full" onClick={toStack}>
-                  Zum Stapel
+                  {T.onboarding.fertig.knopf}
                 </button>
                 {/* Probe-Los: vor dem Livegang entfernen */}
                 <button type="button" class="btn btn-ghost btn-sm mt-2 w-full" onClick={finish}>

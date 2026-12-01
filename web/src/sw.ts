@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
+import { T } from './texte'
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: { url: string; revision: string | null }[] }
 const sw = self
@@ -25,8 +26,8 @@ sw.addEventListener('push', (event) => {
   }
   if (data.type === 'test') {
     event.waitUntil(
-      sw.registration.showNotification('Drittversuch-Test 🔔', {
-        body: 'Benachrichtigungen funktionieren. So meldet sich Drittversuch bei einer neuen Note.',
+      sw.registration.showNotification(T.push.testTitel, {
+        body: T.push.testText,
         icon: '/pwa-192x192.png',
         badge: '/badge-96x96.png',
         tag: 'drittversuch-test',
@@ -39,8 +40,8 @@ sw.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {
       // Die Note selbst steht nie in der Nachricht – nur, dass ein Los wartet
-      await sw.registration.showNotification('Neues Rubbellos! 🎟️', {
-        body: data.title ? `${data.title} – jetzt freirubbeln.` : 'Eine neue Note wartet auf dich.',
+      await sw.registration.showNotification(T.push.titel, {
+        body: data.title ? T.push.text(data.title) : T.push.textOhneModul,
         icon: '/pwa-192x192.png',
         badge: '/badge-96x96.png',
         tag: `drittversuch-${data.module_nr ?? 'neu'}`,

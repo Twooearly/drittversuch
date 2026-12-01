@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ERROR_TEXT } from '../lib/api'
 import { getState } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
+import { T } from '../texte'
 
 /** Ziel eines Push-Klicks: gleicht ab und springt zum Los des Moduls, sobald es eines gibt. */
 export function Pending({ moduleNr }: { moduleNr: string }) {
@@ -32,19 +33,19 @@ export function Pending({ moduleNr }: { moduleNr: string }) {
         {state === 'busy' ? (
           <>
             <span class="loading loading-spinner loading-lg text-primary" />
-            <p class="mt-3 font-bold">Dein Los wird gedruckt …</p>
+            <p class="mt-3 font-bold">{T.unterwegs.laedt}</p>
           </>
         ) : (
           <>
-            <p class="font-display text-xl">{state === 'error' ? 'Druckerstau' : 'Dein Los ist noch im Druck'}</p>
+            <p class="font-display text-xl">{state === 'error' ? T.unterwegs.fehlerTitel : T.unterwegs.wartetTitel}</p>
             <p class="mt-1 text-sm opacity-80">
-              {state === 'error' ? error : 'Die Note ist bei dir noch nicht eingetragen. Versuch es gleich nochmal.'}
+              {state === 'error' ? error : T.unterwegs.wartetText}
             </p>
             <button type="button" class="btn btn-primary mt-4 w-full" onClick={look}>
-              Nochmal nachsehen
+              {T.unterwegs.nochmal}
             </button>
             <a href="#/" class="btn btn-ghost mt-2 w-full">
-              Zurück
+              {T.unterwegs.zurueck}
             </a>
           </>
         )}

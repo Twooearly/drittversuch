@@ -8,7 +8,7 @@ import { addTickets, getState, update, useStore, wipe } from '../lib/store'
 import { endSession, forgetSynced, syncErrorKind } from '../lib/sync'
 import { createDemoStack, createDemoTicket } from '../lib/tickets'
 import type { TicketKind } from '../lib/types'
-import { KIND_NAME } from './TicketScreen'
+import { T } from '../texte'
 
 /** Bestätigungs- und Info-Fenster (unten auf dem Handy, mittig auf großen Bildschirmen) */
 function Modal({ ref, title, children, actions }: { ref: RefObject<HTMLDialogElement | null>; title: string; children: ComponentChildren; actions?: ComponentChildren }) {
@@ -19,13 +19,13 @@ function Modal({ ref, title, children, actions }: { ref: RefObject<HTMLDialogEle
         <div class="space-y-2 py-2 text-sm">{children}</div>
         <div class="modal-action">
           <form method="dialog">
-            <button class="btn">{actions ? 'Abbrechen' : 'Schließen'}</button>
+            <button class="btn">{actions ? T.einstellungen.abbrechen : T.einstellungen.schliessen}</button>
           </form>
           {actions}
         </div>
       </div>
       <form method="dialog" class="modal-backdrop">
-        <button aria-label="Schließen" />
+        <button aria-label={T.einstellungen.schliessen} />
       </form>
     </dialog>
   )
@@ -98,21 +98,21 @@ export function Settings() {
   return (
     <div class="screen">
       <header class="flex items-center pb-3">
-        <a href="#/" class="icon-btn icon-btn-lg -ml-2" aria-label="Zurück zu den Losen" title="Zurück">
+        <a href="#/" class="icon-btn icon-btn-lg -ml-2" aria-label={T.einstellungen.zurueckZuLosen} title={T.einstellungen.zurueck}>
           <BackIcon />
         </a>
       </header>
 
       <section class="panel">
-        <h2 class="font-display text-xl">Einstellungen</h2>
+        <h2 class="font-display text-xl">{T.einstellungen.titel}</h2>
         <label class="mt-4 flex items-center justify-between gap-3">
-          <span class="font-bold">Ton</span>
+          <span class="font-bold">{T.einstellungen.ton}</span>
           <input type="checkbox" class="toggle toggle-primary" checked={settings.sound} onChange={(e) => update({ settings: { ...settings, sound: e.currentTarget.checked } })} />
         </label>
         <label class={`mt-4 flex items-center justify-between gap-3 ${canVibrate ? '' : 'opacity-60'}`}>
           <span>
-            <span class="block font-bold">Vibration</span>
-            {!canVibrate && <span class="block text-xs">Nur auf Android</span>}
+            <span class="block font-bold">{T.einstellungen.vibration}</span>
+            {!canVibrate && <span class="block text-xs">{T.einstellungen.nurAndroid}</span>}
           </span>
           <input
             type="checkbox"
@@ -124,25 +124,24 @@ export function Settings() {
         </label>
         <label class={`mt-4 flex items-center justify-between gap-3 ${pushLocked ? 'opacity-60' : ''}`}>
           <span>
-            <span class="block font-bold">Benachrichtigungen</span>
-            <span class="block text-xs">{pushNote || (pushLocked ? 'Nur als installierte App möglich' : 'Meldung, sobald ein neues Los da ist.')}</span>
+            <span class="block font-bold">{T.einstellungen.push.titel}</span>
+            <span class="block text-xs">{pushNote || (pushLocked ? T.einstellungen.push.gesperrt : T.einstellungen.push.text)}</span>
           </span>
           <input type="checkbox" class="toggle toggle-primary" checked={!pushLocked && !!pushEndpoint} disabled={pushLocked} onChange={togglePush} />
         </label>
         {pushEndpoint && !pushLocked && (
           <div class="mt-3">
             <button type="button" class="btn btn-outline btn-sm w-full" disabled={test === 'busy'} onClick={runTest}>
-              {test === 'busy' ? <span class="loading loading-spinner loading-xs" /> : 'Test-Benachrichtigung schicken'}
+              {test === 'busy' ? <span class="loading loading-spinner loading-xs" /> : T.einstellungen.push.testKnopf}
             </button>
             {test === 'sent' && (
               <p class="mt-2 text-xs" aria-live="polite">
-                Ist unterwegs und sollte in ein paar Sekunden da sein. Nichts gekommen? Dann sind Mitteilungen für {isIOS() ? 'Drittversuch' : 'diesen Browser'} im
-                System ausgeschaltet: {systemHint()}
+                {T.einstellungen.push.testGesendet(isIOS() ? T.einstellungen.push.fuerApp : T.einstellungen.push.fuerBrowser, systemHint())}
               </p>
             )}
             {test === 'error' && (
               <p class="mt-2 text-xs font-bold text-error" aria-live="polite">
-                Das hat nicht geklappt. Schalte Benachrichtigungen aus und wieder ein.
+                {T.einstellungen.push.testFehler}
               </p>
             )}
           </div>
@@ -155,9 +154,9 @@ export function Settings() {
         <div class="mt-3 grid grid-cols-2 gap-3">
           <select class="select w-full" aria-label="Los-Art" value={kind} onChange={(e) => setKind(e.currentTarget.value as TicketKind | '')}>
             <option value="">Art: Zufall</option>
-            {(Object.keys(KIND_NAME) as TicketKind[]).map((k) => (
+            {(Object.keys(T.los.art) as TicketKind[]).map((k) => (
               <option key={k} value={k}>
-                {KIND_NAME[k]}
+                {T.los.art[k]}
               </option>
             ))}
           </select>
@@ -189,66 +188,61 @@ export function Settings() {
       </section>
 
       <section class="panel mt-4">
-        <h2 class="font-display text-xl">Deine Daten</h2>
+        <h2 class="font-display text-xl">{T.einstellungen.daten.titel}</h2>
         <p class="mt-2 text-sm">
-          Dein Login bleibt auf diesem Gerät, deine Lose liegen verschlüsselt auf dem Server.{' '}
+          {T.einstellungen.daten.text}{' '}
           <button type="button" class="link font-bold" onClick={() => info.current?.showModal()}>
-            Mehr dazu
+            {T.einstellungen.daten.mehr}
           </button>
         </p>
-        {creds && <p class="mt-2 text-sm opacity-70">Angemeldet als {creds.user}</p>}
+        {creds && <p class="mt-2 text-sm opacity-70">{T.einstellungen.daten.angemeldetAls(creds.user)}</p>}
 
         <div class="mt-3 grid gap-3">
           <button type="button" class="btn btn-outline" onClick={() => logoutDialog.current?.showModal()}>
-            Abmelden
+            {T.einstellungen.daten.abmelden}
           </button>
           {vault && (
             <button type="button" class="btn btn-error btn-outline" onClick={() => deletionDialog.current?.showModal()}>
-              Löschung beantragen
+              {T.einstellungen.daten.loeschen}
             </button>
           )}
         </div>
       </section>
 
-      <Modal ref={info} title="Was mit deinen Daten passiert">
-        <p>
-          <strong>Dein CIS-Login</strong> bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch und
-          speichert ihn nicht.
-        </p>
-        <p>
-          <strong>Deine Lose und deine Sammlung</strong> liegen zusätzlich verschlüsselt auf dem Server, damit du auf jedem Gerät
-          denselben Stand hast. Den Schlüssel hat nur, wer deinen CIS-Login kennt.
-        </p>
-        <p>
-          <strong>Für Benachrichtigungen</strong> kennt der Server die Adresse dieses Geräts und die Nummern deiner Module – keine
-          Noten, keinen Namen.
-        </p>
+      <Modal ref={info} title={T.einstellungen.datenFenster.titel}>
+        {T.einstellungen.datenFenster.absaetze.map((a, i) => (
+          <p key={i}>
+            <strong>{a.fett}</strong> {a.rest}
+          </p>
+        ))}
       </Modal>
 
       <Modal
         ref={logoutDialog}
-        title="Abmelden?"
+        title={T.einstellungen.abmeldenFenster.titel}
         actions={
           <button type="button" class="btn btn-primary" onClick={logout}>
-            Abmelden
+            {T.einstellungen.abmeldenFenster.knopf}
           </button>
         }
       >
-        <p>Login, Lose und Sammlung werden von diesem Gerät gelöscht.</p>
-        <p>Auf dem Server bleibt die verschlüsselte Kopie. Meldest du dich wieder an, ist alles zurück.</p>
+        {T.einstellungen.abmeldenFenster.absaetze.map((a, i) => (
+          <p key={i}>{a}</p>
+        ))}
       </Modal>
 
       <Modal
         ref={deletionDialog}
-        title="Löschung beantragen?"
+        title={T.einstellungen.loeschenFenster.titel}
         actions={
           <button type="button" class="btn btn-error" disabled={busy} onClick={requestDelete}>
-            {busy ? <span class="loading loading-spinner loading-sm" /> : 'Löschung beantragen'}
+            {busy ? <span class="loading loading-spinner loading-sm" /> : T.einstellungen.loeschenFenster.knopf}
           </button>
         }
       >
-        <p>Du wirst auf allen Geräten abgemeldet. In 30 Tagen werden deine Lose und deine Sammlung vom Server gelöscht.</p>
-        <p>Meldest du dich vorher wieder an, wird die Löschung abgebrochen und alles ist wieder da.</p>
+        {T.einstellungen.loeschenFenster.absaetze.map((a, i) => (
+          <p key={i}>{a}</p>
+        ))}
         {deletionError && <p class="font-bold text-error">{deletionError}</p>}
       </Modal>
     </div>
@@ -258,9 +252,9 @@ export function Settings() {
 /** Wo man die Mitteilungen des Systems findet – eine Website kann eine Sperre dort nicht erkennen */
 function systemHint(): string {
   const ua = navigator.userAgent
-  if (isIOS()) return 'Einstellungen → Mitteilungen → Drittversuch.'
-  if (/Android/.test(ua)) return 'Einstellungen → Apps → dein Browser → Benachrichtigungen.'
-  if (/Mac/.test(ua)) return 'Systemeinstellungen → Mitteilungen → dein Browser, und kein Fokus-Modus an.'
-  if (/Windows/.test(ua)) return 'Einstellungen → System → Benachrichtigungen → dein Browser.'
-  return 'Schau in den Benachrichtigungs-Einstellungen deines Systems nach.'
+  if (isIOS()) return T.einstellungen.push.wo.iphone
+  if (/Android/.test(ua)) return T.einstellungen.push.wo.android
+  if (/Mac/.test(ua)) return T.einstellungen.push.wo.mac
+  if (/Windows/.test(ua)) return T.einstellungen.push.wo.windows
+  return T.einstellungen.push.wo.sonst
 }

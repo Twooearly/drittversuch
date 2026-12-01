@@ -5,6 +5,7 @@ import { FLAKE_COLORS, type FoilTone, type Rect } from '../scratch/foil'
 import { buzz } from '../scratch/haptics'
 import { fx } from '../scratch/particles'
 import { ScratchSurface } from '../scratch/ScratchSurface'
+import { T } from '../texte'
 
 const COLS = 3
 const ROWS = 3
@@ -89,7 +90,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
             setTimeout(onWin, 1100)
           } else if (same === NEED - 1) {
             setHot(label)
-            setHint(`Zweimal ${label} – fehlt noch eine!`)
+            setHint(T.rubbeln.zweimal(label))
             sfx.ding()
             buzz([20, 30, 20])
           } else {
@@ -145,7 +146,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
         <canvas ref={canvas} class="scratch-foil" />
       </div>
       <p class="mt-3 min-h-6 text-center text-sm font-bold" aria-live="polite">
-        {hint || (winning ? '' : 'Rubbel 3 gleiche Noten frei – das ist deine.')}
+        {hint || (winning ? '' : T.rubbeln.anleitung)}
       </p>
     </div>
   )

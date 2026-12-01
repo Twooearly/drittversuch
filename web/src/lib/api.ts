@@ -1,4 +1,5 @@
 import type { ApiModule, Creds } from './types'
+import { T } from '../texte'
 
 export type ApiErrorKind = 'login' | 'code' | 'cis' | 'rate' | 'network' | 'gone' | 'pending'
 
@@ -10,15 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-export const ERROR_TEXT: Record<ApiErrorKind, string> = {
-  login: 'Benutzername oder Passwort stimmen nicht.',
-  code: 'Der Einladungscode ist ungültig.',
-  cis: 'Das CIS antwortet gerade nicht. Versuch es gleich nochmal.',
-  rate: 'Zu viele Versuche. Warte kurz.',
-  network: 'Keine Verbindung zum Drittversuch-Server.',
-  gone: 'Deine Daten wurden gelöscht.',
-  pending: 'Die Löschung deiner Daten ist beantragt.',
-}
+export const ERROR_TEXT: Record<ApiErrorKind, string> = T.fehler
 
 async function call<T>(path: string, code: string, init: RequestInit = {}): Promise<T> {
   let res: Response
