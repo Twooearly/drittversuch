@@ -17,7 +17,7 @@ export const FLAKE_COLORS: Record<FoilTone, string[]> = {
 }
 
 /** Erzeugt die Rubbelschicht: Metallverlauf, Körnung, Muster und ein "?" je Feld. */
-export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cells: Rect[]): HTMLCanvasElement {
+export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cells: Rect[], plain?: { stops: string[] }): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = Math.max(1, Math.round(w * dpr))
   c.height = Math.max(1, Math.round(h * dpr))
@@ -25,7 +25,7 @@ export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cell
   g.scale(dpr, dpr)
 
   const grad = g.createLinearGradient(0, 0, w, h)
-  STOPS[tone].forEach((color, i, all) => grad.addColorStop(i / (all.length - 1), color))
+  ;(plain?.stops ?? STOPS[tone]).forEach((color, i, all) => grad.addColorStop(i / (all.length - 1), color))
   g.fillStyle = grad
   g.fillRect(0, 0, w, h)
 
@@ -34,6 +34,8 @@ export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cell
     g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.06)'
     g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 14, 0.6)
   }
+
+  if (plain) return c
 
   // Sicherheitsmuster wie auf echten Losen
   g.save()
@@ -69,11 +71,14 @@ export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cell
   return c
 }
 
+/** Goldenes Ticket: breite schräge Glanzbänder, nach rechts unten dunkler, ohne Aufdruck */
+const PACK_STOPS = ['#e9b93a', '#fbe58a', '#cf9a2a', '#e6b13c', '#fff0a8', '#e2b545', '#a9701c', '#c98f2a']
+
 let packFoil = ''
 
 /** Goldfolie der Lose-Packungen: einmal gerendert, danach nur noch als Hintergrundbild verwendet */
 export function ensurePackFoil(): void {
   if (packFoil || typeof document === 'undefined') return
-  packFoil = makeFoil(320, 427, 2, 'gold', []).toDataURL('image/jpeg', 0.85)
+  packFoil = makeFoil(360, 240, 2, 'gold', [], { stops: PACK_STOPS }).toDataURL('image/jpeg', 0.85)
   document.documentElement.style.setProperty('--pack-foil', `url("${packFoil}")`)
 }

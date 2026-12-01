@@ -594,20 +594,26 @@ select {
 
 /* ───────── Verpackung ───────── */
 
-/* Goldfolie (vorgerendert, siehe ensurePackFoil) mit Wölbung und geriffelten Schweißnähten oben und unten */
+/* Goldfolie als Ticket: außen die dunkle Kontur, darin das Gold. Formen siehe packShape.ts, Bild siehe ensurePackFoil */
 .pack-foil {
-  --ridge: repeating-linear-gradient(90deg, rgba(90, 50, 0, 0.2) 0 1.5px, transparent 1.5px 4px);
+  position: absolute;
+  inset: 0;
+  background: #2a1a0a;
+  -webkit-mask: var(--pack-outer) center / 100% 100% no-repeat;
+  mask: var(--pack-outer) center / 100% 100% no-repeat;
+}
+.pack-gold {
   position: absolute;
   inset: 0;
   overflow: hidden;
   background:
-    linear-gradient(90deg, rgba(90, 50, 0, 0.3), transparent 13%, transparent 87%, rgba(90, 50, 0, 0.32)),
-    var(--ridge) top / 100% 7% no-repeat,
-    var(--ridge) bottom / 100% 7% no-repeat,
+    var(--pack-frame) center / 100% 100% no-repeat,
     var(--pack-foil, linear-gradient(135deg, #c9962a, #fbe58a 45%, #b98320)) center / cover;
+  -webkit-mask: var(--pack-inner) center / 100% 100% no-repeat;
+  mask: var(--pack-inner) center / 100% 100% no-repeat;
 }
 /* Glanzstreifen, der ab und zu über die Folie läuft (nur transform) */
-.pack-foil::after {
+.pack-gold::after {
   content: '';
   position: absolute;
   inset: -10% -60%;
@@ -621,110 +627,65 @@ select {
   0% { transform: translateX(-70%); }
   22%, 100% { transform: translateX(70%); }
 }
-/* Gezackter Falzrand */
-.crimp-top {
-  -webkit-mask:
-    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--crimp)) 51% repeat-x,
-    linear-gradient(#000 0 0) bottom / 100% 50% no-repeat;
-  mask:
-    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--crimp)) 51% repeat-x,
-    linear-gradient(#000 0 0) bottom / 100% 50% no-repeat;
-}
-.crimp-bottom {
-  -webkit-mask:
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--crimp)) 51% repeat-x,
-    linear-gradient(#000 0 0) top / 100% 50% no-repeat;
-  mask:
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--crimp)) 51% repeat-x,
-    linear-gradient(#000 0 0) top / 100% 50% no-repeat;
-}
-.crimp-top.crimp-bottom {
-  -webkit-mask:
-    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--crimp)) 51% repeat-x,
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--crimp)) 51% repeat-x;
-  mask:
-    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--crimp)) 51% repeat-x,
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--crimp)) 51% repeat-x;
-}
 
 /* Alle Maße in cqw: die kleine und die große Packung sehen gleich aus, nur größer – so fliegt sie ohne Sprung */
 .pack {
-  --crimp: 2.2cqw;
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 3 / 2;
   container-type: inline-size;
-  color: #4a2a00;
   filter: drop-shadow(0 5px 0 #2a1a0a);
 }
 .pack-perf {
   position: absolute;
-  top: calc(19% - 3.4cqw);
-  right: 5%;
-  left: 5%;
-  border-top: 0.7cqw dashed rgba(110, 60, 0, 0.55);
+  top: 5.5%;
+  bottom: 5.5%;
+  left: calc(var(--seam) + 0.9cqw);
+  border-left: 0.5cqw dashed rgba(90, 50, 0, 0.7);
 }
-.pack-perf-label {
-  position: absolute;
-  top: calc(19% - 9cqw);
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 3.4cqw;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.6;
-}
+/* Mittig auf der Fläche links der Naht */
 .pack-sticker {
   position: absolute;
-  top: 31%;
-  right: 10%;
-  left: 10%;
-  padding: 5cqw 4cqw 4.5cqw;
+  top: 50%;
+  left: 13%;
+  width: 60%;
+  padding: 2.6cqw 3cqw 3.2cqw;
   border: 1cqw solid #2a1a0a;
-  border-radius: 5cqw;
+  border-radius: 4.5cqw;
   background: #fffaf0;
   color: #2a1a0a;
   text-align: center;
-  transform: rotate(-3deg);
-  box-shadow: 0 1.6cqw 0 rgba(42, 26, 10, 0.55);
+  transform: translateY(-50%) rotate(-3deg);
+  box-shadow: 0 1.2cqw 0 rgba(42, 26, 10, 0.55);
 }
-.pack-brand {
-  color: #e4002b;
-  font-size: 7cqw;
-  line-height: 1;
-  text-shadow: 0 0.8cqw 0 #ffd400;
+.pack-logo {
+  width: 15cqw;
+  margin: 0 auto;
 }
 .pack-title {
   display: -webkit-box;
-  margin-top: 3cqw;
+  margin-top: 0.6cqw;
   overflow: hidden;
-  font-size: 6.2cqw;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  font-size: 4.9cqw;
   font-weight: 800;
   line-height: 1.15;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
 .pack-meta {
-  margin-top: 2cqw;
-  font-size: 4cqw;
+  margin-top: 0.8cqw;
+  font-size: 3.9cqw;
   font-weight: 700;
+  line-height: 1.2;
   opacity: 0.7;
-}
-.pack-small {
-  margin-top: 3cqw;
-  font-size: 3cqw;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  opacity: 0.55;
 }
 
 /* Auf dem Stapel */
 .pile-packs {
-  width: min(13rem, 62vw);
+  width: min(20rem, 84vw);
   margin: 0 auto;
 }
 .pile-packs .pile-back {
@@ -769,6 +730,7 @@ select {
   z-index: 30;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   touch-action: none;
 }
 .unwrap-backdrop {
@@ -794,7 +756,7 @@ select {
   padding: 1rem 1rem calc(env(safe-area-inset-bottom, 0px) + 3rem);
 }
 .pack-big {
-  width: min(80vw, 20rem, 52dvh);
+  width: min(90vw, 24rem, 90dvh);
   cursor: grab;
   touch-action: none;
 }
@@ -805,39 +767,41 @@ select {
   animation: pack-nudge 0.45s;
 }
 .pack-body,
-.pack-cap {
+.pack-strip {
   position: absolute;
   inset: 0;
 }
-.pack-cap .pack-foil {
+.pack-strip .pack-foil {
   will-change: transform;
 }
 /* Das Innere, das im Riss sichtbar wird: dunkel, mit der Kante des Loses */
 .pack-inside {
   position: absolute;
-  top: calc(19% - 7cqw);
-  right: 5%;
-  left: 5%;
-  height: 10cqw;
-  border-radius: 3cqw 3cqw 0 0;
+  top: 9%;
+  bottom: 9%;
+  left: calc(var(--seam) - 5cqw);
+  width: 10cqw;
+  border-radius: 0 2cqw 2cqw 0;
   background:
-    linear-gradient(to bottom, transparent 50%, var(--inside) 50% 100%) 50% 0 / 84% 100% no-repeat,
-    linear-gradient(#1a0a02, #4a2a08);
+    linear-gradient(var(--inside), var(--inside)) 0 50% / 75% 86% no-repeat,
+    linear-gradient(90deg, #4a2a08, #1a0a02);
 }
+/* Lichtstrich: macht die ersten 18 % des Risses vor */
 .pack-guide {
   position: absolute;
-  top: calc(19% - 3.4cqw - 2.2cqw);
-  left: 4%;
-  width: 4.4cqw;
-  height: 4.4cqw;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 1.4cqw rgba(255, 255, 255, 0.35), 0 0 4cqw #fff;
+  top: 4%;
+  left: calc(var(--seam) - 0.4cqw);
+  width: 2.4cqw;
+  height: 18%;
+  border-radius: 2cqw;
+  background: linear-gradient(rgba(255, 255, 255, 0.35), #fff 75%);
+  box-shadow: 0 0 2.5cqw 0.8cqw rgba(255, 255, 255, 0.75);
+  transform-origin: top;
   opacity: 0;
-  animation: guide 2.4s 1s ease-in-out infinite;
+  animation: guide 2.2s 1s ease-in-out infinite;
   pointer-events: none;
 }
-.pack-big.is-rtl .pack-guide,
+.pack-big.is-up .pack-guide,
 .pack-big.is-tearing .pack-guide,
 .unwrap.is-open .pack-guide {
   display: none;
@@ -851,19 +815,19 @@ select {
   animation: fadein 0.4s 0.3s both;
 }
 
-/* Aufgerissen: der Streifen fliegt weg, die Packung fällt, das Los gleitet heraus */
+/* Aufgerissen: der Streifen fliegt weg, die Packung wird nach links abgezogen, das Los bleibt zurück */
 .unwrap.is-open {
   pointer-events: none;
 }
 .unwrap.is-open .pack-big {
   filter: none;
 }
-.unwrap.is-open .pack-cap {
-  animation: cap-fly 0.6s cubic-bezier(0.25, 0.6, 0.4, 1) forwards;
+.unwrap.is-open .pack-strip {
+  animation: strip-fly 0.6s cubic-bezier(0.25, 0.6, 0.4, 1) forwards;
 }
 .unwrap.is-open .pack-body,
 .unwrap.is-open .pack-inside {
-  animation: body-drop 0.65s 0.08s cubic-bezier(0.55, 0, 0.8, 0.3) forwards;
+  animation: body-pull 0.65s 0.08s cubic-bezier(0.55, 0, 0.8, 0.3) forwards;
 }
 .unwrap.is-open .unwrap-backdrop {
   animation: fadeout 0.45s 0.25s both;
@@ -874,7 +838,7 @@ select {
 }
 .ticket.ticket-packed {
   opacity: 0;
-  transform: translateY(26vh);
+  transform: translateX(-10vw) scale(0.72);
 }
 .ticket.ticket-emerge {
   animation: emerge 0.75s 0.12s cubic-bezier(0.2, 1.25, 0.4, 1) both;
@@ -889,20 +853,20 @@ select {
   60% { transform: translateX(5px) rotate(1deg); }
 }
 @keyframes guide {
-  0% { opacity: 0; transform: translateX(0); }
+  0% { opacity: 0; transform: scaleY(0.05); }
   12% { opacity: 1; }
-  70% { opacity: 1; }
-  85%, 100% { opacity: 0; transform: translateX(86cqw); }
+  50% { opacity: 1; transform: scaleY(1); }
+  75%, 100% { opacity: 0; transform: scaleY(1); }
 }
-@keyframes cap-fly {
-  to { opacity: 0; transform: translate(calc(var(--dir, 1) * -30%), -95%) rotate(calc(var(--dir, 1) * -32deg)); }
+@keyframes strip-fly {
+  to { opacity: 0; transform: translate(55%, calc(var(--dir, 1) * -25%)) rotate(calc(var(--dir, 1) * 32deg)); }
 }
-@keyframes body-drop {
-  to { opacity: 0; transform: translateY(85vh) rotate(calc(var(--dir, 1) * 10deg)); }
+@keyframes body-pull {
+  to { opacity: 0; transform: translateX(-115vw) rotate(-8deg); }
 }
 @keyframes fadeout { to { opacity: 0; } }
 @keyframes emerge {
-  from { opacity: 0; transform: translateY(24vh) scale(0.8) rotate(-2deg); }
+  from { opacity: 0; transform: translateX(-10vw) scale(0.72) rotate(-2deg); }
   30% { opacity: 1; }
 }
 
@@ -918,12 +882,12 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   .pack-link,
-  .pack-foil::after,
+  .pack-gold::after,
   .pack-guide,
   .pack-big.is-pop {
     animation: none !important;
   }
-  .unwrap.is-open .pack-cap,
+  .unwrap.is-open .pack-strip,
   .unwrap.is-open .pack-body,
   .unwrap.is-open .pack-inside {
     animation: fadeout 0.25s both !important;

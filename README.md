@@ -10,7 +10,7 @@ Zwei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten) und der
 **Noten-Bandit** (Hebel ziehen, bis drei Gleiche stehen).
 
 Jedes Los kommt in einer Packung aus Goldfolie auf den Stapel; welche Los-Art drinsteckt, sieht man erst nach dem Öffnen.
-Antippen holt die Packung groß in die Mitte, dann reißt man sie mit dem Finger an der Naht auf (ab 85 % reißt sie von
+Antippen holt die Packung groß in die Mitte, dann reißt man sie rechts an der Naht (von oben oder unten) auf (ab 85 % reißt sie von
 selbst ganz auf, vorher schnappt sie zurück). Mit „Bewegung reduzieren“ genügt ein Tippen. „Ausgepackt“ wird wie der
 Rubbel-Fortschritt synchronisiert.
 
@@ -115,8 +115,8 @@ Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
   beim Tippen), und wie oft hintereinander. Wenn ja: Vibration-Schalter in den Einstellungen auf dem iPhone wieder freigeben.
 
 - **Verpackung am Gerät feinjustieren (nach dem Deploy):** wie zäh die Naht ist (`GRAB`, `SLIP`, `COMMIT` in
-  `web/src/components/Pack.tsx`), wie weit der Streifen sich biegt und wie die Hälften wegfliegen (`cap-fly`,
-  `body-drop`, `emerge` in `web/src/style.css`). Im Browser am Mac geprüft, mit dem Finger noch nicht.
+  `web/src/components/Pack.tsx`), wie weit der Streifen sich biegt und wie die Hälften wegfliegen (`strip-fly`,
+  `body-pull`, `emerge` in `web/src/style.css`). Im Browser am Mac geprüft, mit dem Finger noch nicht.
 
 **Vor dem Livegang entfernen** (nur zum Testen da):
 
