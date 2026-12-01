@@ -9,6 +9,8 @@ die Note selbst sieht man erst nach dem Freirubbeln.
 Zwei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten) und der
 **Noten-Bandit** (Hebel ziehen, bis drei Gleiche stehen).
 
+Den Stapel blättert man durch Wischen nach oben und unten durch und öffnet das Los, das gerade vorn liegt.
+
 Jedes Los kommt in einer Packung aus Goldfolie auf den Stapel; welche Los-Art drinsteckt, sieht man erst nach dem Öffnen.
 Antippen holt die Packung groß in die Mitte, dann reißt man sie rechts an der Naht (von oben oder unten) auf (ab 85 % reißt sie von
 selbst ganz auf, vorher schnappt sie zurück). Mit „Bewegung reduzieren“ genügt ein Tippen. „Ausgepackt“ wird wie der
@@ -96,7 +98,7 @@ Einladungscode in der Entwicklung: `dev`. Login im echten Format (`12345@nordaka
 Abgleich ein Los. Benachrichtigungen und Offline-Betrieb gibt es nur im gebauten Stand (`npm run build`, dann
 `npm start`).
 
-Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
+Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen und der Stapel mit 3, 8 oder 20 Losen füllen.
 
 ## Noch offen
 
@@ -122,6 +124,7 @@ Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
 
 - Probe-Los (Onboarding-Schritt „Probe-Los rubbeln“ bzw. „Erst ein Probe-Los“, `createDemoTicket`)
 - Manuelles Los in den Einstellungen (Abschnitt „Probe-Los“ mit freier Los-Art und Note)
+- „Stapel füllen“ und „Probe-Lose entfernen“ im selben Abschnitt (`createDemoStack`)
 
 - Benachrichtigungen kommen nur für Module, die der Betreiber selbst belegt. Andere Wahlmodule erscheinen beim Öffnen
   der App. Weitere Watcher-Accounts sind in `server/src/config.ts` vorbereitet.

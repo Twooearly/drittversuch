@@ -184,31 +184,6 @@ select {
   transform: scale(0.97);
   animation: none;
 }
-/* Stapel: die nächsten Lose lugen versetzt hinter dem obersten hervor */
-.pile {
-  position: relative;
-  padding-bottom: calc(var(--behind, 0) * 0.7rem);
-}
-.pile-top {
-  position: relative;
-  z-index: 2;
-}
-.ticket-mini.pile-back {
-  position: absolute;
-  inset: 0 0 calc(var(--behind, 0) * 0.7rem);
-  animation: none;
-  pointer-events: none;
-}
-.pile-back-1 {
-  z-index: 1;
-  transform: translateY(0.7rem) rotate(2.2deg) scale(0.97);
-  filter: brightness(0.92);
-}
-.pile-back-2 {
-  z-index: 0;
-  transform: translateY(1.4rem) rotate(-2.6deg) scale(0.94);
-  filter: brightness(0.84);
-}
 .ticket-mini-cta {
   display: inline-block;
   margin-top: 0.75rem;
@@ -674,26 +649,79 @@ select {
   line-height: 1.2;
 }
 
-/* Auf dem Stapel */
-.pile-packs {
+/* Stapel zum Durchblättern; Lage und Neigung der Karten setzt Stack.tsx */
+.deck {
+  position: relative;
+  isolation: isolate;
   width: min(20rem, 84vw);
-  margin: 0 auto;
+  margin: 0 auto calc(var(--behind, 0) * 0.75rem);
+  aspect-ratio: 3 / 2;
 }
-.pile-packs .pile-back {
+.deck.is-swipe {
+  touch-action: none;
+}
+.deck-card {
   position: absolute;
-  inset: 0 0 calc(var(--behind, 0) * 0.7rem);
+  inset: 0;
   pointer-events: none;
+  will-change: transform;
 }
-.pile-packs .pile-back .pack {
-  height: 100%;
+.deck-card.is-front {
+  pointer-events: auto;
 }
-.pack-link {
+.deck-card:not(.is-front) .pack-gold::after {
+  display: none;
+}
+.deck-card .badge {
+  transition: opacity 0.15s;
+}
+.deck-card:not(.is-front) .badge {
+  opacity: 0;
+}
+.deck-link {
+  position: relative;
   display: block;
+  height: 100%;
+  -webkit-user-drag: none;
+}
+.deck-card.is-front .deck-link {
   animation: wiggle 2.8s ease-in-out infinite;
 }
-.pack-link:active {
-  transform: scale(0.97);
+.deck-card.is-front .deck-link:active {
+  animation-play-state: paused;
+}
+.deck .ticket-mini {
+  height: 100%;
   animation: none;
+}
+.deck-title {
+  display: -webkit-box;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.deck-nav {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  color: #fff;
+  font-weight: 800;
+}
+.deck-nav span {
+  min-width: 5.5rem;
+  text-align: center;
+}
+.deck-nav .icon-btn:disabled {
+  opacity: 0.3;
+}
+.deck-nav + .pack-cta {
+  margin-top: 0.3rem;
 }
 .pack-cta {
   margin-top: 1.4rem;
@@ -709,11 +737,6 @@ select {
   font-size: 0.75rem;
   opacity: 0.8;
 }
-/* Verpacktes Los hinter einem angefangenen: nur Folie, keine Los-Farbe */
-.ticket-mini.ticket-wrapped {
-  background: var(--pack-foil, linear-gradient(135deg, #c9962a, #fbe58a 45%, #b98320)) center / cover;
-}
-
 /* Große Ansicht zum Aufreißen */
 .unwrap {
   position: fixed;
@@ -881,7 +904,7 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pack-link,
+  .deck-card.is-front .deck-link,
   .pack-gold::after,
   .pack-guide,
   .pack-big.is-pop {

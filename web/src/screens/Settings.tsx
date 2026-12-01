@@ -6,7 +6,7 @@ import { SCALE } from '../lib/grades'
 import { disablePush, enablePush, isIOS, isStandalone, pushProblem, pushSupported, testPush } from '../lib/push'
 import { addTickets, getState, update, useStore, wipe } from '../lib/store'
 import { endSession, forgetSynced, syncErrorKind } from '../lib/sync'
-import { createDemoTicket } from '../lib/tickets'
+import { createDemoStack, createDemoTicket } from '../lib/tickets'
 import type { TicketKind } from '../lib/types'
 import { KIND_NAME } from './TicketScreen'
 
@@ -32,7 +32,8 @@ function Modal({ ref, title, children, actions }: { ref: RefObject<HTMLDialogEle
 }
 
 export function Settings() {
-  const { settings, pushEndpoint, creds, vault } = useStore()
+  const { settings, pushEndpoint, creds, vault, tickets } = useStore()
+  const demos = tickets.filter((t) => t.demo).length
   const [kind, setKind] = useState<TicketKind | ''>('')
   const [grade, setGrade] = useState('')
   const [pushNote, setPushNote] = useState('')
@@ -63,6 +64,11 @@ export function Settings() {
     const t = createDemoTicket(kind || undefined, grade || undefined)
     addTickets([t])
     location.hash = `#/los/${t.id}`
+  }
+
+  const fill = (n: number) => {
+    addTickets(createDemoStack(n))
+    location.hash = '#/'
   }
 
   const logout = async () => {
@@ -167,6 +173,19 @@ export function Settings() {
         <button type="button" class="btn btn-secondary mt-3 w-full" onClick={demo}>
           Probe-Los ziehen
         </button>
+        <p class="mt-5 font-bold">Stapel füllen</p>
+        <div class="mt-2 grid grid-cols-3 gap-3">
+          {[3, 8, 20].map((n) => (
+            <button key={n} type="button" class="btn btn-outline" onClick={() => fill(n)}>
+              {n} Lose
+            </button>
+          ))}
+        </div>
+        {demos > 0 && (
+          <button type="button" class="btn btn-error btn-outline mt-3 w-full" onClick={() => update({ tickets: tickets.filter((t) => !t.demo) })}>
+            {demos === 1 ? 'Probe-Los entfernen' : `Alle ${demos} Probe-Lose entfernen`}
+          </button>
+        )}
       </section>
 
       <section class="panel mt-4">

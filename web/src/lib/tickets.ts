@@ -181,3 +181,22 @@ export function createDemoTicket(kind?: TicketKind, grade?: string): Ticket {
     { kind, seed, demo: true },
   )
 }
+
+const DEMO_STACK = [
+  'Rechnernetze', 'Algorithmen und Datenstrukturen', 'Mathematik I', 'Grundlagen der Wirtschaftsinformatik', 'Statistik',
+  'Datenbanken', 'Buchführung', 'Software Engineering', 'Recht', 'Betriebssysteme', 'Projektmanagement', 'IT-Sicherheit',
+  'Marketing', 'Theoretische Informatik', 'Controlling', 'Englisch', 'Einführung in die Programmierung mit Java', 'Logistik',
+  'Investition und Finanzierung', 'Wissenschaftliches Arbeiten',
+]
+
+/** Viele Probe-Lose mit verschiedenen Modulen; jedes dritte ist nachgeholt (nur zum Testen, vor dem Livegang entfernen) */
+export function createDemoStack(count: number): Ticket[] {
+  const now = Date.now()
+  return Array.from({ length: count }, (_, i) => ({
+    ...createDemoTicket(),
+    title: DEMO_STACK[i % DEMO_STACK.length],
+    moduleNr: `I${101 + i}`,
+    createdAt: now - i * 1000,
+    ...(i % 3 === 2 ? { backfill: true, gradedAt: now - (90 - i) * 86_400_000 } : {}),
+  }))
+}

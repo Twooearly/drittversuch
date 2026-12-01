@@ -20,6 +20,11 @@ export function usePullToRefresh(onRefresh: () => void, busy = false): number {
 
   useEffect(() => {
     const down = (e: TouchEvent) => {
+      // Wo selbst gewischt wird (Stapel), ist Runterziehen kein Aktualisieren
+      if ((e.target as Element | null)?.closest?.('[data-no-pull]')) {
+        start.current = null
+        return
+      }
       start.current = !blocked.current && window.scrollY <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null
     }
     const move = (e: TouchEvent) => {
