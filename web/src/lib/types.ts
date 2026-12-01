@@ -9,7 +9,7 @@ export interface ApiModule {
   entry_date?: string
 }
 
-export type TicketKind = 'grid3' | 'pair' | 'slot'
+export type TicketKind = 'grid3' | 'slot'
 export type Tier = 'jackpot' | 'win' | 'small' | 'niete'
 
 export interface Ticket {
@@ -28,7 +28,7 @@ export interface Ticket {
   kind: TicketKind
   seed: number
   serial: string
-  /** Felder für grid3 (9) und pair (6) */
+  /** Felder für grid3 (9) */
   cells: string[]
   /** Walzen-Ergebnisse je Zug für slot */
   pulls: string[][]

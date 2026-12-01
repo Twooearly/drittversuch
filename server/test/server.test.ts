@@ -13,7 +13,7 @@ import { Vaults } from '../src/vault.ts'
 import { Watcher } from '../src/watcher.ts'
 
 const fakeNak = fileURLToPath(new URL('../dev/fake-nak.mjs', import.meta.url))
-const tmp = () => mkdtemp(path.join(os.tmpdir(), 'naklos-test-'))
+const tmp = () => mkdtemp(path.join(os.tmpdir(), 'drittversuch-test-'))
 const mod = (nr: string, grade: string, over: Partial<NakModule> = {}): NakModule => ({
   module_nr: nr, title: `Modul ${nr}`, grade, grade_value: grade ? Number(grade.replace(',', '.')) : null, attempt: 1, status: grade ? 'bestanden' : 'offen', ...over,
 })
@@ -50,7 +50,7 @@ test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf'
   const denied = await app.inject({ method: 'POST', url: '/api/grades', payload: { user: 'u', pass: 'p' } })
   assert.equal(denied.statusCode, 403)
 
-  const ok = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-naklos-code': 'geheim' }, payload: { user: 'u', pass: 'p' } })
+  const ok = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: 'u', pass: 'p' } })
   assert.equal(ok.statusCode, 200)
   const { modules } = ok.json() as { modules: NakModule[] }
   assert.equal(modules.length, 4)
@@ -58,9 +58,9 @@ test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf'
   for (const m of modules) assert.ok(Object.keys(m).every((k) => allowed.includes(k)))
   assert.ok(!ok.body.includes('Erika'), 'der Name aus der Übersicht verlässt den Server nicht')
 
-  const wrong = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-naklos-code': 'geheim' }, payload: { user: 'u', pass: 'falsch' } })
+  const wrong = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: 'u', pass: 'falsch' } })
   assert.equal(wrong.statusCode, 401)
-  const down = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-naklos-code': 'geheim' }, payload: { user: 'u', pass: 'kaputt' } })
+  const down = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: 'u', pass: 'kaputt' } })
   assert.equal(down.statusCode, 502)
 
   assert.deepEqual(await readdir(config.relayDir), [], 'kein Sitzungsordner bleibt liegen')
@@ -69,7 +69,7 @@ test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf'
 
 test('Push: nur Geräte mit dem Modul, abgelaufene Adressen fliegen raus', async () => {
   const { app, push, sent, dataDir } = await setup()
-  const headers = { 'x-naklos-code': 'geheim' }
+  const headers = { 'x-drittversuch-code': 'geheim' }
   for (const [name, modules] of [['a', ['I151', 'I152']], ['b', ['I152']], ['gone', ['I151']]] as const) {
     const res = await app.inject({ method: 'POST', url: '/api/subscribe', headers, payload: { subscription: sub(name), modules } })
     assert.equal(res.statusCode, 204)
@@ -183,7 +183,7 @@ test('Fixture-Wechsel über das echte Binary-Interface löst eine Meldung aus', 
 
 test('Sync-Ablage: nur gültige IDs, rev schützt vor Überschreiben, Inhalt bleibt Chiffretext', async () => {
   const { app, dataDir } = await setup()
-  const headers = { 'x-naklos-code': 'geheim' }
+  const headers = { 'x-drittversuch-code': 'geheim' }
   const id = 'a'.repeat(64)
   const url = `/api/vault/${id}`
 
@@ -223,7 +223,7 @@ test('Sync-Ablage: nur gültige IDs, rev schützt vor Überschreiben, Inhalt ble
 
 test('Löschantrag: meldet sofort alle Geräte ab, erneutes Anmelden bricht ab, nach 30 Tagen ist die Ablage weg', async () => {
   const { app, deletions, notified } = await setup()
-  const headers = { 'x-naklos-code': 'geheim' }
+  const headers = { 'x-drittversuch-code': 'geheim' }
   const id = 'b'.repeat(64)
   const url = `/api/vault/${id}`
   await app.inject({ method: 'PUT', url, headers, payload: { data: 'QUJD', rev: 0 } })

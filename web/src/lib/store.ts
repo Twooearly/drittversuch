@@ -1,5 +1,6 @@
 import { clear, get, set } from 'idb-keyval'
 import { useEffect, useState } from 'preact/hooks'
+import { migrateTicket } from './tickets'
 import type { Creds, Settings, Ticket } from './types'
 import type { VaultKeys } from './vault'
 
@@ -23,6 +24,8 @@ export interface State {
 }
 
 const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint', 'vault', 'vaultRev', 'loginFailed'] as const
+/** Name im Gerätespeicher; bleibt trotz Umbenennung, damit vorhandene Stände erhalten bleiben */
+const storageKey = (key: string) => `naklos:${key}`
 type PersistedKey = (typeof PERSISTED)[number]
 
 let state: State = {
@@ -51,7 +54,7 @@ export function update(patch: Partial<State>): void {
   for (const key of Object.keys(patch) as (keyof State)[]) {
     if ((PERSISTED as readonly string[]).includes(key)) {
       // Speichern darf die Oberfläche nie blockieren (z.B. privates Fenster)
-      set(`naklos:${key}`, state[key]).catch(() => {})
+      set(storageKey(key), state[key]).catch(() => {})
     }
   }
   listeners.forEach((fn) => fn())
@@ -62,13 +65,14 @@ export async function loadState(): Promise<void> {
   await Promise.all(
     PERSISTED.map(async (key: PersistedKey) => {
       try {
-        const value = await get(`naklos:${key}`)
+        const value = await get(storageKey(key))
         if (value !== undefined) (patch as Record<string, unknown>)[key] = value
       } catch {
         /* ohne Speicher läuft die App mit Standardwerten */
       }
     }),
   )
+  if (patch.tickets) patch.tickets = patch.tickets.map(migrateTicket)
   state = { ...state, ...patch, ready: true }
   listeners.forEach((fn) => fn())
 }

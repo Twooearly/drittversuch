@@ -41,7 +41,7 @@ export function makeFoil(w: number, h: number, dpr: number, tone: FoilTone, cell
   g.rotate(-Math.PI / 7)
   g.font = '700 10px system-ui, sans-serif'
   g.fillStyle = tone === 'gold' ? 'rgba(120,70,0,0.16)' : 'rgba(40,50,70,0.13)'
-  const word = 'NAKLOS ✦ '
+  const word = 'DRITTVERSUCH ✦ '
   const step = g.measureText(word).width
   const reach = Math.hypot(w, h)
   for (let y = -reach, row = 0; y < reach; y += 15, row++) {

@@ -6,7 +6,7 @@
 }
 
 @plugin "daisyui/theme" {
-  name: 'naklos';
+  name: 'drittversuch';
   default: true;
   prefersdark: false;
   color-scheme: light;
@@ -83,14 +83,14 @@ select {
 
 .logo {
   color: #ffd400;
-  font-size: 2rem;
+  font-size: clamp(1.1rem, 5.6vw, 1.6rem);
   line-height: 1;
   letter-spacing: 0.02em;
   text-shadow: 0 3px 0 #2a1a0a, 0 6px 14px rgba(0, 0, 0, 0.35);
   transform: rotate(-2deg);
 }
 .logo.text-5xl {
-  font-size: 3.2rem;
+  font-size: clamp(1.7rem, 9vw, 2.8rem);
 }
 
 .section-title {
@@ -126,11 +126,6 @@ select {
   border: 3px solid #2a1a0a;
   border-radius: 1.1rem;
   box-shadow: 0 7px 0 #2a1a0a, 0 16px 28px rgba(0, 0, 0, 0.3);
-}
-.ticket-pair {
-  --t-main: #37b6ff;
-  --t-band: #0a2a6b;
-  --t-band-ink: #ffffff;
 }
 .ticket-slot {
   --t-main: #ff8ad1;
@@ -684,7 +679,7 @@ select {
 }
 .pack-brand {
   color: #e4002b;
-  font-size: 10cqw;
+  font-size: 7cqw;
   line-height: 1;
   text-shadow: 0 0.8cqw 0 #ffd400;
 }

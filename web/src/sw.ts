@@ -25,11 +25,11 @@ sw.addEventListener('push', (event) => {
   }
   if (data.type === 'test') {
     event.waitUntil(
-      sw.registration.showNotification('Naklos-Test 🔔', {
-        body: 'Benachrichtigungen funktionieren. So meldet sich Naklos bei einer neuen Note.',
+      sw.registration.showNotification('Drittversuch-Test 🔔', {
+        body: 'Benachrichtigungen funktionieren. So meldet sich Drittversuch bei einer neuen Note.',
         icon: '/pwa-192x192.png',
         badge: '/pwa-64x64.png',
-        tag: 'naklos-test',
+        tag: 'drittversuch-test',
         data: { hash: '#/einstellungen' },
       }),
     )
@@ -43,7 +43,7 @@ sw.addEventListener('push', (event) => {
         body: data.title ? `${data.title} – jetzt freirubbeln.` : 'Eine neue Note wartet auf dich.',
         icon: '/pwa-192x192.png',
         badge: '/pwa-64x64.png',
-        tag: `naklos-${data.module_nr ?? 'neu'}`,
+        tag: `drittversuch-${data.module_nr ?? 'neu'}`,
         data: { hash },
       })
       for (const client of await sw.clients.matchAll({ type: 'window' })) client.postMessage({ type: 'sync' })

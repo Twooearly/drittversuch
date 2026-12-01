@@ -124,7 +124,7 @@ function absorb(keys: VaultKeys, remote: VaultPayload, rev: number): void {
  *  gone:      die Löschung ist ausgeführt
  */
 export type EndReason = 'requested' | 'pending' | 'gone'
-export const END_NOTICE = 'naklos:abgemeldet'
+export const END_NOTICE = 'drittversuch:abgemeldet'
 
 function removal(e: unknown): EndReason | null {
   return e instanceof ApiError && (e.kind === 'pending' || e.kind === 'gone') ? e.kind : null

@@ -45,7 +45,7 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
   await app.register(rateLimit, { global: false })
 
   const invited = async (req: FastifyRequest, reply: FastifyReply) => {
-    const code = req.headers['x-naklos-code']
+    const code = req.headers['x-drittversuch-code']
     if (typeof code !== 'string' || !same(code, config.inviteCode)) return reply.code(403).send({ error: 'code' })
   }
 

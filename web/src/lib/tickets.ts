@@ -3,7 +3,7 @@ import { randomSeed, rng } from './rng'
 import type { ApiModule, Ticket, TicketKind } from './types'
 
 const SYMBOLS = ['★', '♣', '♦', '♥', '7', '☘'] as const
-const KINDS: TicketKind[] = ['grid3', 'pair', 'slot']
+const KINDS: TicketKind[] = ['grid3', 'slot']
 
 /** Nachbarpaare im 3x3-Raster (waagerecht und senkrecht) */
 const ADJACENT_3X3: [number, number][] = [
@@ -46,16 +46,6 @@ export function buildGrid3(real: string, r: Rng): string[] {
   const rest = r.shuffle([real, real, real, pairB, pairB, single1, single2])
   for (let i = 0; i < 9; i++) if (!cells[i]) cells[i] = rest.pop()!
   return cells
-}
-
-export function buildPair(real: string, r: Rng): string[] {
-  if (!isNumeric(real)) {
-    return r.shuffle([real, real, ...distinctDecoys([real], 4, r, SYMBOLS)])
-  }
-  const i = SCALE.indexOf(real as (typeof SCALE)[number])
-  const close = [SCALE[i - 1], SCALE[i + 1]].filter(Boolean) as string[]
-  const others = distinctDecoys([real, ...close], 4 - close.length, r, SCALE)
-  return r.shuffle([real, real, ...close, ...others])
 }
 
 /**
@@ -129,9 +119,9 @@ export function createTicket(m: ApiModule, opts: TicketOptions = {}): Ticket {
   const r = rng(seed)
   const label = labelOf(m)
   const numeric = isNumeric(label)
-  // Der Bandit braucht eine Notenskala; Symbol-Noten bekommen ein Paar-Los
-  const kind: TicketKind = opts.kind ?? (numeric ? r.pick(KINDS) : 'pair')
-  const cells = kind === 'grid3' ? buildGrid3(label, r) : kind === 'pair' ? buildPair(label, r) : []
+  // Der Bandit braucht eine Notenskala; Symbol-Noten bekommen ein 3x3-Los
+  const kind: TicketKind = opts.kind ?? (numeric ? r.pick(KINDS) : 'grid3')
+  const cells = kind === 'grid3' ? buildGrid3(label, r) : []
   const pulls = kind === 'slot' ? buildPulls(numeric ? label : SCALE[0], r) : []
   const serial = `NAK-${String(seed % 1000000).padStart(6, '0')}-${String(r.int(100)).padStart(2, '0')}`
   return {
@@ -158,6 +148,16 @@ export function createTicket(m: ApiModule, opts: TicketOptions = {}): Ticket {
     backfill: opts.backfill || undefined,
     demo: opts.demo,
   }
+}
+
+/**
+ * Das Paar-Los („Doppelt gemoppelt“) gibt es nicht mehr: gespeicherte werden zum 3x3-Los. Die Felder kommen aus dem
+ * Seed, also auf allen Geräten gleich. Fertige bleiben fertig, angefangene beginnen ausgepackt von vorn.
+ */
+export function migrateTicket(t: Ticket): Ticket {
+  if ((t.kind as string) !== 'pair') return t
+  const cells = buildGrid3(t.label, rng(t.seed))
+  return { ...t, kind: 'grid3', cells, revealed: cells.map(() => t.done), unwrapped: !isWrapped(t) || undefined }
 }
 
 const DEMO_MODULES = ['Angewandte Glückstheorie', 'Rubbelkunde I', 'Statistik des Zufalls', 'Losrecht & Ethik']

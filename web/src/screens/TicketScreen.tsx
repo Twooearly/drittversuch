@@ -10,7 +10,6 @@ import type { Ticket, TicketKind } from '../lib/types'
 
 export const KIND_NAME: Record<TicketKind, string> = {
   grid3: '3 GEWINNT',
-  pair: 'DOPPELT GEMOPPELT',
   slot: 'NOTEN-BANDIT',
 }
 
@@ -18,8 +17,7 @@ const SMALL_PRINT = 'Gewinnchance 1:1. Rechtsweg ausgeschlossen. Teilnahme ab 0 
 
 function alreadyWon(t: Ticket): boolean {
   if (t.kind === 'slot') return t.pullsDone >= t.pulls.length
-  const need = t.kind === 'grid3' ? 3 : 2
-  return t.cells.filter((c, i) => c === t.label && t.revealed[i]).length >= need
+  return t.cells.filter((c, i) => c === t.label && t.revealed[i]).length >= 3
 }
 
 export function TicketScreen({ id }: { id: string }) {
@@ -73,7 +71,7 @@ export function TicketScreen({ id }: { id: string }) {
       <article class={`ticket ticket-${ticket.kind} ${stage === 'packed' ? 'ticket-packed' : stage === 'emerging' ? 'ticket-emerge' : ''}`}>
         <div class="ticket-head">
           <p class="font-display text-2xl leading-none">{KIND_NAME[ticket.kind]}</p>
-          <p class="mt-1 text-xs font-bold uppercase tracking-widest opacity-80">Naklos · Die Notenlotterie</p>
+          <p class="mt-1 text-xs font-bold uppercase tracking-widest opacity-80">Drittversuch · Die Notenlotterie</p>
         </div>
         <div class="ticket-module">
           <p class="text-[0.65rem] font-bold uppercase tracking-widest opacity-70">

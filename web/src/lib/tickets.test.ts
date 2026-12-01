@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { SCALE, gradeKey, labelOf, newGrades, normalizeGrade, tierOf } from './grades'
 import { rng } from './rng'
-import { buildGrid3, buildPair, buildPulls, createDemoTicket, createTicket, isWrapped, parseEntryDate, stackOrder } from './tickets'
-import type { ApiModule } from './types'
+import { buildGrid3, buildPulls, createDemoTicket, createTicket, isWrapped, migrateTicket, parseEntryDate, stackOrder } from './tickets'
+import type { ApiModule, Ticket } from './types'
 
 const count = (xs: string[], x: string) => xs.filter((c) => c === x).length
 const mod = (over: Partial<ApiModule> = {}): ApiModule => ({
@@ -36,16 +36,26 @@ describe('3x3-Los', () => {
   })
 })
 
-describe('Paar-Los', () => {
-  it('hat nur die echte Note doppelt', () => {
-    for (const real of [...SCALE, '✓', '✗']) {
-      for (let seed = 1; seed <= 300; seed++) {
-        const cells = buildPair(real, rng(seed))
-        expect(cells).toHaveLength(6)
-        expect(count(cells, real)).toBe(2)
-        expect(new Set(cells).size).toBe(5)
-      }
+describe('Frühere Paar-Lose', () => {
+  const old = (over: object = {}) =>
+    ({ ...createTicket(mod(), { kind: 'grid3', seed: 7, now: 1 }), kind: 'pair', cells: ['1,7', '1,7', '1,3', '2,0', '3,0', '5,0'], revealed: Array(6).fill(false), ...over }) as unknown as Ticket
+
+  it('werden auf jedem Gerät zum selben 3x3-Los, auch ohne Zahl', () => {
+    for (const label of ['1,7', '✓', '✗']) {
+      const a = migrateTicket(old({ label }))
+      expect(a).toEqual(migrateTicket(old({ label })))
+      expect(a.kind).toBe('grid3')
+      expect(count(a.cells, label)).toBe(3)
+      expect(a.revealed).toEqual(Array(9).fill(false))
+      expect(isWrapped(a)).toBe(true)
     }
+  })
+
+  it('angefangene bleiben ausgepackt, fertige fertig; andere Lose bleiben unverändert', () => {
+    expect(migrateTicket(old({ revealed: [true, ...Array(5).fill(false)] }))).toMatchObject({ unwrapped: true, done: false })
+    expect(migrateTicket(old({ done: true, doneAt: 5 }))).toMatchObject({ done: true, doneAt: 5, kind: 'grid3' })
+    const slot = createDemoTicket('slot', '2,0')
+    expect(migrateTicket(slot)).toBe(slot)
   })
 })
 
@@ -104,10 +114,10 @@ describe('createTicket', () => {
     expect(a).toEqual(b)
   })
 
-  it('gibt Noten ohne Zahl ein Paar-Los mit Symbol', () => {
+  it('gibt Noten ohne Zahl ein 3x3-Los mit Symbol', () => {
     for (let seed = 1; seed < 50; seed++) {
       const t = createTicket(mod({ grade: 'bestanden', grade_value: null }), { seed })
-      expect(t.kind).toBe('pair')
+      expect(t.kind).toBe('grid3')
       expect(t.label).toBe('✓')
     }
   })

@@ -1,5 +1,5 @@
 services:
-  naklos:
+  drittversuch:
     build: .
     restart: unless-stopped
     env_file: .env
@@ -12,4 +12,5 @@ services:
       - naklos-data:/data
 
 volumes:
+  # Name aus der Zeit vor der Umbenennung; ein neuer Name wäre ein leeres Volume
   naklos-data:

@@ -1,5 +1,5 @@
 {
-  "name": "naklos",
+  "name": "drittversuch",
   "private": true,
   "type": "module",
   "workspaces": ["web", "server"],

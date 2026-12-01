@@ -1,9 +1,12 @@
-# Naklos
+# Drittversuch
+
+> Name seit 2026-12-01: **Drittversuch** (vorher Naklos). Nur Schlüssel-Ableitung, Gerätespeicher und Docker-Volume heißen
+> intern weiter „naklos“, damit vorhandene Daten lesbar bleiben – nicht umbenennen.
 
 Noten aus dem CIS der NORDAKADEMIE als Rubbellos. Sobald eine neue Note eingetragen ist, kommt eine Benachrichtigung –
 die Note selbst sieht man erst nach dem Freirubbeln.
 
-Drei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten), **Doppelt gemoppelt** (die doppelte Note zählt) und der
+Zwei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten) und der
 **Noten-Bandit** (Hebel ziehen, bis drei Gleiche stehen).
 
 Jedes Los kommt in einer Packung aus Goldfolie auf den Stapel; welche Los-Art drinsteckt, sieht man erst nach dem Öffnen.
@@ -58,20 +61,20 @@ Der Container lauscht auf `127.0.0.1:8787`. Davor gehört ein Reverse Proxy mit 
 Installation noch Benachrichtigungen), zum Beispiel mit Caddy:
 
 ```caddyfile
-naklos.example.org {
+drittversuch.example.org {
 	reverse_proxy 127.0.0.1:8787
 }
 ```
 
-Einladungslink für die Zenturie: `https://naklos.example.org/?code=DEIN_CODE`
+Einladungslink für die Zenturie: `https://drittversuch.example.org/?code=DEIN_CODE`
 
-Auf dem iPhone muss Naklos zuerst über „Teilen → Zum Home-Bildschirm“ installiert und von dort geöffnet werden; erst
+Auf dem iPhone muss Drittversuch zuerst über „Teilen → Zum Home-Bildschirm“ installiert und von dort geöffnet werden; erst
 dann sind Benachrichtigungen möglich. Die App führt durch diese Schritte.
 
 Test-Benachrichtigung an alle angemeldeten Geräte:
 
 ```sh
-curl -X POST https://naklos.example.org/api/admin/test-push \
+curl -X POST https://drittversuch.example.org/api/admin/test-push \
   -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{}'
 ```
 

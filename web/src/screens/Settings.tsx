@@ -130,7 +130,7 @@ export function Settings() {
             </button>
             {test === 'sent' && (
               <p class="mt-2 text-xs" aria-live="polite">
-                Ist unterwegs und sollte in ein paar Sekunden da sein. Nichts gekommen? Dann sind Mitteilungen für {isIOS() ? 'Naklos' : 'diesen Browser'} im
+                Ist unterwegs und sollte in ein paar Sekunden da sein. Nichts gekommen? Dann sind Mitteilungen für {isIOS() ? 'Drittversuch' : 'diesen Browser'} im
                 System ausgeschaltet: {systemHint()}
               </p>
             )}
@@ -193,7 +193,7 @@ export function Settings() {
 
       <Modal ref={info} title="Was mit deinen Daten passiert">
         <p>
-          <strong>Dein CIS-Login</strong> bleibt auf diesem Gerät. Der Naklos-Server reicht ihn nur zum Abruf ans CIS durch und
+          <strong>Dein CIS-Login</strong> bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch und
           speichert ihn nicht.
         </p>
         <p>
@@ -239,7 +239,7 @@ export function Settings() {
 /** Wo man die Mitteilungen des Systems findet – eine Website kann eine Sperre dort nicht erkennen */
 function systemHint(): string {
   const ua = navigator.userAgent
-  if (isIOS()) return 'Einstellungen → Mitteilungen → Naklos.'
+  if (isIOS()) return 'Einstellungen → Mitteilungen → Drittversuch.'
   if (/Android/.test(ua)) return 'Einstellungen → Apps → dein Browser → Benachrichtigungen.'
   if (/Mac/.test(ua)) return 'Systemeinstellungen → Mitteilungen → dein Browser, und kein Fokus-Modus an.'
   if (/Windows/.test(ua)) return 'Einstellungen → System → Benachrichtigungen → dein Browser.'

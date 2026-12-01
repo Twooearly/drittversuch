@@ -6,19 +6,19 @@ import { buzz } from '../scratch/haptics'
 import { fx } from '../scratch/particles'
 import { ScratchSurface } from '../scratch/ScratchSurface'
 
+const COLS = 3
+const ROWS = 3
+const NEED = 3
+const TONE: FoilTone = 'silver'
+
 interface Props {
   ticket: Ticket
   onProgress: (revealed: boolean[]) => void
   onWin: () => void
 }
 
-/** Rubbelfeld für das 3x3-Los (3 Gleiche) und das Paar-Los (2 Gleiche). */
+/** Rubbelfeld für das 3x3-Los: drei gleiche Noten. */
 export function GridTicket({ ticket, onProgress, onWin }: Props) {
-  const cols = 3
-  const rows = ticket.kind === 'grid3' ? 3 : 2
-  const need = ticket.kind === 'grid3' ? 3 : 2
-  const tone: FoilTone = ticket.kind === 'grid3' ? 'silver' : 'gold'
-
   const panel = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const revealed = useRef(ticket.revealed.slice())
@@ -39,9 +39,9 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
       surface?.destroy()
       const box = el.getBoundingClientRect()
       if (!box.width) return
-      const cw = box.width / cols
-      const ch = box.height / rows
-      const cells: Rect[] = ticket.cells.map((_, i) => ({ x: (i % cols) * cw, y: Math.floor(i / cols) * ch, w: cw, h: ch }))
+      const cw = box.width / COLS
+      const ch = box.height / ROWS
+      const cells: Rect[] = ticket.cells.map((_, i) => ({ x: (i % COLS) * cw, y: Math.floor(i / COLS) * ch, w: cw, h: ch }))
 
       // Aufgedeckt wird, wenn die Schrift selbst frei liegt – gemessen an der echten Position der Zahl
       const targets: Rect[] = Array.from(el.querySelectorAll<HTMLElement>('.scratch-cell span')).map((span) => {
@@ -50,7 +50,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
       })
 
       surface = new ScratchSurface(cv, {
-        tone,
+        tone: TONE,
         cells,
         targets: targets.length === cells.length ? targets : undefined,
         revealed: revealed.current,
@@ -59,7 +59,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
           const now = performance.now()
           if (fresh > 0 && now - lastFlake > 28) {
             lastFlake = now
-            fx.flakes(x, y, 1 + Math.round(fresh * 4), FLAKE_COLORS[tone])
+            fx.flakes(x, y, 1 + Math.round(fresh * 4), FLAKE_COLORS[TONE])
             buzz(4)
           }
         },
@@ -70,11 +70,11 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
           onProgress(revealed.current)
           const c = cells[i]
           const b = cv.getBoundingClientRect()
-          fx.burst(b.left + c.x + c.w / 2, b.top + c.y + c.h / 2, FLAKE_COLORS[tone], 10)
+          fx.burst(b.left + c.x + c.w / 2, b.top + c.y + c.h / 2, FLAKE_COLORS[TONE], 10)
 
           const label = ticket.cells[i]
           const same = ticket.cells.filter((l, k) => l === label && revealed.current[k]).length
-          if (same >= need && !won.current) {
+          if (same >= NEED && !won.current) {
             won.current = true
             setWinning(true)
             setHot(label)
@@ -85,7 +85,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
             surface?.revealAll()
             setOpen(ticket.cells.map(() => true))
             setTimeout(onWin, 1100)
-          } else if (same === 2 && need === 3) {
+          } else if (same === NEED - 1) {
             setHot(label)
             setHint(`Zweimal ${label} – fehlt noch eine!`)
             sfx.ding()
@@ -130,7 +130,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
       <div
         ref={panel}
         class={`scratch-panel ${foil ? 'has-foil' : ''} ${winning ? 'is-won' : ''}`}
-        style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, aspectRatio: `${cols} / ${rows}` }}
+        style={{ gridTemplateColumns: `repeat(${COLS}, 1fr)`, aspectRatio: `${COLS} / ${ROWS}` }}
       >
         {ticket.cells.map((label, i) => (
           <div
@@ -143,7 +143,7 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
         <canvas ref={canvas} class="scratch-foil" />
       </div>
       <p class="mt-3 min-h-6 text-center text-sm font-bold" aria-live="polite">
-        {hint || (winning ? '' : need === 3 ? 'Rubbel 3 gleiche Noten frei – das ist deine.' : 'Die Note, die doppelt vorkommt, ist deine.')}
+        {hint || (winning ? '' : 'Rubbel 3 gleiche Noten frei – das ist deine.')}
       </p>
     </div>
   )

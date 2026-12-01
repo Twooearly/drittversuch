@@ -133,7 +133,7 @@ export function Onboarding() {
   return (
     <div class="screen flex min-h-dvh flex-col justify-center">
       <div class="pb-6 text-center text-white">
-        <h1 class="logo font-display text-5xl">NAKLOS</h1>
+        <h1 class="logo font-display text-5xl">DRITTVERSUCH</h1>
         <p class="mt-2 font-bold">Deine Noten. Als Rubbellos.</p>
       </div>
 
@@ -147,11 +147,11 @@ export function Onboarding() {
         {step === 'install' && (
           <>
             <h2 class="font-display text-xl">Erst installieren</h2>
-            <p class="mt-2 text-sm">Damit dich Naklos benachrichtigen kann, muss es auf deinem Home-Bildschirm liegen:</p>
+            <p class="mt-2 text-sm">Damit dich Drittversuch benachrichtigen kann, muss die App auf deinem Home-Bildschirm liegen:</p>
             <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm font-bold">
               <li>Unten auf das Teilen-Symbol tippen</li>
               <li>„Zum Home-Bildschirm“ wählen</li>
-              <li>Naklos vom Home-Bildschirm öffnen</li>
+              <li>Drittversuch vom Home-Bildschirm öffnen</li>
             </ol>
             {code && (
               <>
@@ -168,7 +168,7 @@ export function Onboarding() {
         {step === 'code' && (
           <form onSubmit={submitCode}>
             <h2 class="font-display text-xl">Einladungscode</h2>
-            <p class="mt-2 text-sm">Den Code bekommst du von der Person, die Naklos für deine Zenturie betreibt.</p>
+            <p class="mt-2 text-sm">Den Code bekommst du von der Person, die Drittversuch für deine Zenturie betreibt.</p>
             <input
               class="input mt-4 w-full font-mono"
               value={code}
@@ -193,7 +193,7 @@ export function Onboarding() {
           <form onSubmit={submitLogin}>
             <h2 class="font-display text-xl">CIS-Login</h2>
             <p class="mt-2 text-sm">
-              Dein Login bleibt auf diesem Gerät. Der Naklos-Server reicht ihn nur zum Abruf ans CIS durch. Deine Lose speichert er nur
+              Dein Login bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch. Deine Lose speichert er nur
               verschlüsselt, damit du sie auf jedem Gerät hast.
             </p>
             <input
@@ -254,7 +254,7 @@ export function Onboarding() {
                   setCanInstall(false)
                 }}
               >
-                Naklos installieren
+                Drittversuch installieren
               </button>
             )}
             {error && (

@@ -33,7 +33,7 @@ export function loadConfig(): Config {
   const inviteCode = env.INVITE_CODE ?? (production ? '' : 'dev')
   if (!inviteCode) throw new Error('INVITE_CODE fehlt: ohne Code wäre der Relay ein offener CIS-Zugang.')
   // Apple lehnt Pushes mit Platzhalter-Kontakt ab – dann kämen auf iPhones stillschweigend keine Benachrichtigungen an
-  const vapidSubject = env.VAPID_SUBJECT ?? (production ? '' : 'mailto:naklos@localhost')
+  const vapidSubject = env.VAPID_SUBJECT ?? (production ? '' : 'mailto:drittversuch@localhost')
   const validSubject = /^(mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}|https:\/\/\S+)$/i.test(vapidSubject) && !/example\.|localhost/i.test(vapidSubject)
   if (production && !validSubject) {
     throw new Error('VAPID_SUBJECT fehlt oder ist ein Platzhalter: nötig ist eine echte mailto:- oder https:-Adresse, sonst bekommen iPhones keine Benachrichtigungen.')
@@ -43,7 +43,7 @@ export function loadConfig(): Config {
     port: Number(env.PORT ?? 8787),
     host: env.HOST ?? '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR ?? path.join(here, '../data')),
-    relayDir: path.resolve(env.RELAY_DIR ?? path.join(os.tmpdir(), 'naklos-relay')),
+    relayDir: path.resolve(env.RELAY_DIR ?? path.join(os.tmpdir(), 'drittversuch-relay')),
     webDir: path.resolve(env.WEB_DIR ?? path.join(here, '../../web/dist')),
     nakBin: env.NAK_BIN ?? 'nak',
     inviteCode,

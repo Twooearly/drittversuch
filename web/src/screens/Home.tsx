@@ -72,7 +72,7 @@ function PushBanner() {
         {!isSecureContext
           ? 'Benachrichtigungen brauchen eine sichere Verbindung (https). Über diese Adresse geht nur das Rubbeln.'
           : isIOS() && !isStandalone()
-          ? 'Für Benachrichtigungen: Teilen-Menü → „Zum Home-Bildschirm“, dann Naklos von dort öffnen.'
+          ? 'Für Benachrichtigungen: Teilen-Menü → „Zum Home-Bildschirm“, dann Drittversuch von dort öffnen.'
           : 'Dieser Browser kann keine Benachrichtigungen. Schau einfach ab und zu rein.'}
       </div>
     )
@@ -199,7 +199,7 @@ export function Home() {
       </div>
 
       <header class="flex items-center justify-between pb-4">
-        <h1 class="logo font-display">NAKLOS</h1>
+        <h1 class="logo font-display">DRITTVERSUCH</h1>
         <nav class="flex items-center gap-1 text-white">
           <button
             type="button"

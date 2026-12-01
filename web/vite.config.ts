@@ -14,8 +14,8 @@ export default defineConfig({
       injectRegister: false,
       injectManifest: { globPatterns: ['**/*.{js,css,html,woff2,png,svg}'] },
       manifest: {
-        name: 'Naklos',
-        short_name: 'Naklos',
+        name: 'Drittversuch',
+        short_name: 'Drittversuch',
         description: 'Deine Noten als Rubbellos',
         lang: 'de',
         display: 'standalone',

@@ -18,7 +18,7 @@ const SLIP = 70
 const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Farbe des Loses, das im Riss hervorblitzt */
-const INSIDE: Record<TicketKind, string> = { grid3: '#ffd400', pair: '#37b6ff', slot: '#ff8ad1' }
+const INSIDE: Record<TicketKind, string> = { grid3: '#ffd400', slot: '#ff8ad1' }
 
 /** Versatz der Zackenlinie an Stelle x (0–1) in px */
 function zig(x: number): number {
@@ -53,7 +53,7 @@ const BODY_SHAPE = (() => {
 function Sticker({ ticket }: { ticket: Ticket }) {
   return (
     <div class="pack-sticker">
-      <p class="pack-brand font-display">NAKLOS</p>
+      <p class="pack-brand font-display">DRITTVERSUCH</p>
       <p class="pack-title">{ticket.title}</p>
       <p class="pack-meta">
         Modul {ticket.moduleNr}

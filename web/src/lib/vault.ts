@@ -1,3 +1,4 @@
+import { migrateTicket } from './tickets'
 import type { Creds, Ticket } from './types'
 
 /**
@@ -23,6 +24,10 @@ export interface VaultPayload {
   tickets: Ticket[]
 }
 
+/*
+ * Die „naklos“-Texte in den Ableitungen sind Teil der Schlüssel und bleiben trotz Umbenennung in „Drittversuch“ so:
+ * Jede Änderung würde alle vorhandenen Ablagen unlesbar machen.
+ */
 export const PBKDF2_ITERATIONS = 600_000
 
 const enc = new TextEncoder()
@@ -79,7 +84,7 @@ export async function open(keys: VaultKeys, sealed: string): Promise<VaultPayloa
   )
   const payload = JSON.parse(new TextDecoder().decode(plain)) as VaultPayload
   if (payload.v !== 1 || !Array.isArray(payload.known) || !Array.isArray(payload.tickets)) throw new Error('unbekanntes Format')
-  return payload
+  return { ...payload, tickets: payload.tickets.map(migrateTicket) }
 }
 
 /** Seed und ID eines Loses aus Note und Los-Schlüssel: jedes Gerät erzeugt für dieselbe Note dasselbe Los */
@@ -102,8 +107,8 @@ function minDefined(a?: number, b?: number): number | undefined {
 }
 
 export function mergeTicket(a: Ticket, b: Ticket): Ticket {
-  // Unterschiedliche Lose für dieselbe Note (z.B. aus der Zeit vor dem Sync): das weiter gerubbelte gewinnt
-  if (a.id !== b.id) return progress(b) > progress(a) || (progress(b) === progress(a) && b.createdAt < a.createdAt) ? b : a
+  // Unterschiedliche Lose für dieselbe Note (z.B. aus der Zeit vor dem Sync oder mit anderer Los-Art): das weiter gerubbelte gewinnt
+  if (a.id !== b.id || a.kind !== b.kind) return progress(b) > progress(a) || (progress(b) === progress(a) && b.createdAt < a.createdAt) ? b : a
   const done = a.done || b.done
   return {
     ...a,

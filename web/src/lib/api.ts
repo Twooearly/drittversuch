@@ -15,7 +15,7 @@ export const ERROR_TEXT: Record<ApiErrorKind, string> = {
   code: 'Der Einladungscode ist ungültig.',
   cis: 'Das CIS antwortet gerade nicht. Versuch es gleich nochmal.',
   rate: 'Zu viele Versuche. Warte kurz.',
-  network: 'Keine Verbindung zum Naklos-Server.',
+  network: 'Keine Verbindung zum Drittversuch-Server.',
   gone: 'Deine Daten wurden gelöscht.',
   pending: 'Die Löschung deiner Daten ist beantragt.',
 }
@@ -25,7 +25,7 @@ async function call<T>(path: string, code: string, init: RequestInit = {}): Prom
   try {
     res = await fetch(path, {
       ...init,
-      headers: { 'content-type': 'application/json', 'x-naklos-code': code, ...init.headers },
+      headers: { 'content-type': 'application/json', 'x-drittversuch-code': code, ...init.headers },
     })
   } catch {
     throw new ApiError('network')
@@ -69,7 +69,7 @@ export interface VaultBlob {
 async function vaultFetch(id: string, code: string, init: RequestInit = {}): Promise<Response> {
   try {
     // content-type nur mit Inhalt: Fastify lehnt einen leeren JSON-Body ab (z.B. beim DELETE)
-    const headers: Record<string, string> = { 'x-naklos-code': code }
+    const headers: Record<string, string> = { 'x-drittversuch-code': code }
     if (init.body) headers['content-type'] = 'application/json'
     return await fetch(`/api/vault/${id}`, { ...init, headers })
   } catch {
