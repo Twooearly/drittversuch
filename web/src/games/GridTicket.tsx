@@ -37,17 +37,19 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
 
     const build = () => {
       surface?.destroy()
-      const box = el.getBoundingClientRect()
-      if (!box.width) return
-      const cw = box.width / COLS
-      const ch = box.height / ROWS
+      // Layoutmaße ohne Rahmen und ohne laufende Animationen, also genau die Fläche der Folie
+      if (!el.clientWidth) return
+      const cw = el.clientWidth / COLS
+      const ch = el.clientHeight / ROWS
       const cells: Rect[] = ticket.cells.map((_, i) => ({ x: (i % COLS) * cw, y: Math.floor(i / COLS) * ch, w: cw, h: ch }))
 
       // Aufgedeckt wird, wenn die Schrift selbst frei liegt – gemessen an der echten Position der Zahl
-      const targets: Rect[] = Array.from(el.querySelectorAll<HTMLElement>('.scratch-cell span')).map((span) => {
-        const s = span.getBoundingClientRect()
-        return { x: s.left - box.left - el.clientLeft - 3, y: s.top - box.top - el.clientTop - 2, w: s.width + 6, h: s.height + 4 }
-      })
+      const targets: Rect[] = Array.from(el.querySelectorAll<HTMLElement>('.scratch-cell span')).map((span) => ({
+        x: span.offsetLeft - 3,
+        y: span.offsetTop - 2,
+        w: span.offsetWidth + 6,
+        h: span.offsetHeight + 4,
+      }))
 
       surface = new ScratchSurface(cv, {
         tone: TONE,
@@ -109,9 +111,9 @@ export function GridTicket({ ticket, onProgress, onWin }: Props) {
       if (!scratched && panel.current) build()
     })
     // Bei Drehung oder Größenänderung neu aufbauen; der Fortschritt je Feld bleibt erhalten
-    let width = el.getBoundingClientRect().width
+    let width = el.clientWidth
     const observer = new ResizeObserver(() => {
-      const next = el.getBoundingClientRect().width
+      const next = el.clientWidth
       if (Math.abs(next - width) > 1) {
         width = next
         build()

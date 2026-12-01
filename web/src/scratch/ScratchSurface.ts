@@ -57,9 +57,9 @@ export class ScratchSurface {
     private opts: ScratchOptions,
   ) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    const box = canvas.getBoundingClientRect()
-    this.w = box.width
-    this.h = box.height
+    // Layoutmaße statt getBoundingClientRect: die ändern sich nicht, wenn das Los gerade verkleinert animiert wird
+    this.w = canvas.clientWidth
+    this.h = canvas.clientHeight
     canvas.width = Math.max(1, Math.round(this.w * dpr))
     canvas.height = Math.max(1, Math.round(this.h * dpr))
     this.ctx = canvas.getContext('2d')!
@@ -151,7 +151,7 @@ export class ScratchSurface {
 
   private local(e: PointerEvent): { x: number; y: number } {
     const b = this.bounds ?? this.canvas.getBoundingClientRect()
-    return { x: e.clientX - b.left, y: e.clientY - b.top }
+    return { x: ((e.clientX - b.left) * this.w) / b.width, y: ((e.clientY - b.top) * this.h) / b.height }
   }
 
   private report(e: PointerEvent, speed: number, fresh: number): void {

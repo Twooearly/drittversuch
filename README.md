@@ -116,7 +116,7 @@ Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
 
 - **Verpackung am Gerät feinjustieren (nach dem Deploy):** wie zäh die Naht ist (`GRAB`, `SLIP`, `COMMIT` in
   `web/src/components/Pack.tsx`), wie weit der Streifen sich biegt und wie die Hälften wegfliegen (`strip-fly`,
-  `body-pull`, `emerge` in `web/src/style.css`). Im Browser am Mac geprüft, mit dem Finger noch nicht.
+  `body-pull` in `web/src/style.css`, `emerge` in `web/src/screens/TicketScreen.tsx`). Im Browser am Mac geprüft, mit dem Finger noch nicht.
 
 **Vor dem Livegang entfernen** (nur zum Testen da):
 

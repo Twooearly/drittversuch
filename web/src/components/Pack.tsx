@@ -8,7 +8,7 @@ import { fx } from '../scratch/particles'
 import { PACK_VARS } from './packShape'
 
 /** Lage der senkrechten Reißnaht (Anteil der Breite, auch als --seam im CSS) und ihre Zacken */
-const SEAM = 0.82
+export const SEAM = 0.82
 const TEETH = 26
 const AMP = 2
 /** Ab diesem Anteil reißt die Packung beim Loslassen ganz auf, darunter schnappt sie zurück */
@@ -17,7 +17,7 @@ const COMMIT = 0.85
 const GRAB = 38
 const SLIP = 70
 
-const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+export const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Farbe des Loses, das im Riss hervorblitzt */
 const INSIDE: Record<TicketKind, string> = { grid3: '#ffd400', slot: '#ff8ad1' }
@@ -54,10 +54,10 @@ const BODY_SHAPE = (() => {
 
 const VARS = { ...PACK_VARS, '--seam': `${SEAM * 100}%` }
 
-function Sticker({ ticket }: { ticket: Ticket }) {
+/** Modul und Nummer, direkt auf die Folie gedruckt */
+function Print({ ticket }: { ticket: Ticket }) {
   return (
-    <div class="pack-sticker">
-      <img src="/favicon.svg" alt="" class="pack-logo" draggable={false} />
+    <div class="pack-print">
       <p class="pack-title">{ticket.title}</p>
       <p class="pack-meta">{ticket.moduleNr}</p>
     </div>
@@ -83,7 +83,7 @@ export function PackMini({ ticket, name }: { ticket?: Ticket; name?: boolean }) 
       <div class="pack-foil">
         <Foil perf={!!ticket} />
       </div>
-      {ticket && <Sticker ticket={ticket} />}
+      {ticket && <Print ticket={ticket} />}
     </div>
   )
 }
@@ -92,8 +92,8 @@ interface UnwrapProps {
   ticket: Ticket
   /** Die Packung ist eben vom Stapel hierher geflogen (dann kein eigenes Aufploppen) */
   morphed: boolean
-  /** Naht ist durch: Los als ausgepackt speichern und herausgleiten lassen */
-  onOpen: () => void
+  /** Naht ist durch: Los als ausgepackt speichern und aus der Packung (Lage auf dem Schirm) ziehen */
+  onOpen: (pack: DOMRect) => void
   onBack: () => void
 }
 
@@ -150,7 +150,7 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
     const box = pack.current?.getBoundingClientRect()
     if (box) fx.burst(box.left + box.width * SEAM, box.top + box.height / 2, FLAKE_COLORS.gold, 26)
     setOpen(true)
-    onOpen()
+    if (box) onOpen(box)
   }
 
   /** Zu früh losgelassen: der Streifen legt sich wieder an */
@@ -250,8 +250,10 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
   }, [nudge])
 
   return (
+    <>
+    {/* Eigene Ebene: beim Öffnen liegt das Los zwischen Hintergrund und Packung */}
+    <div class={`unwrap-backdrop ${open ? 'is-open' : ''}`} />
     <div class={`unwrap ${open ? 'is-open' : ''}`}>
-      <div class="unwrap-backdrop" />
       <header class="unwrap-head">
         <button type="button" class="btn btn-ghost btn-sm px-2 text-white" onClick={onBack}>
           ‹ Lose
@@ -274,7 +276,7 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
             <div class="pack-foil" style={{ clipPath: tearing || open ? BODY_SHAPE : 'none' }}>
               <Foil />
             </div>
-            <Sticker ticket={ticket} />
+            <Print ticket={ticket} />
           </div>
           <div class="pack-strip">
             <div ref={rest} class="pack-foil">
@@ -294,5 +296,6 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
         </button>
       </div>
     </div>
+    </>
   )
 }

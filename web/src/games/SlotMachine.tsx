@@ -75,7 +75,7 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
       if (tense && i === 2 && target[0] !== label && strip[strip.length - 2] !== target[0]) strip[strip.length - 1] = target[0]
       strip.push(label)
       setStrip(i, strip)
-      const cell = el.firstElementChild!.getBoundingClientRect().height
+      const cell = (el.firstElementChild as HTMLElement).offsetHeight
       const duration = 1100 + i * 650 + (tense && i === 2 ? 1500 : 0)
       const anim = el.animate(
         [{ transform: 'translateY(0)' }, { transform: `translateY(${-(strip.length - 1) * cell}px)` }],
