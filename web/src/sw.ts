@@ -28,7 +28,7 @@ sw.addEventListener('push', (event) => {
       sw.registration.showNotification('Drittversuch-Test 🔔', {
         body: 'Benachrichtigungen funktionieren. So meldet sich Drittversuch bei einer neuen Note.',
         icon: '/pwa-192x192.png',
-        badge: '/pwa-64x64.png',
+        badge: '/badge-96x96.png',
         tag: 'drittversuch-test',
         data: { hash: '#/einstellungen' },
       }),
@@ -42,7 +42,7 @@ sw.addEventListener('push', (event) => {
       await sw.registration.showNotification('Neues Rubbellos! 🎟️', {
         body: data.title ? `${data.title} – jetzt freirubbeln.` : 'Eine neue Note wartet auf dich.',
         icon: '/pwa-192x192.png',
-        badge: '/pwa-64x64.png',
+        badge: '/badge-96x96.png',
         tag: `drittversuch-${data.module_nr ?? 'neu'}`,
         data: { hash },
       })

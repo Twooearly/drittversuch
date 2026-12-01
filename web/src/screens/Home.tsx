@@ -199,7 +199,10 @@ export function Home() {
       </div>
 
       <header class="flex items-center justify-between pb-4">
-        <h1 class="logo font-display">DRITTVERSUCH</h1>
+        <div class="brand">
+          <img src="/favicon.svg" alt="" class="brand-los" />
+          <h1 class="logo font-display">DRITTVERSUCH</h1>
+        </div>
         <nav class="flex items-center gap-1 text-white">
           <button
             type="button"

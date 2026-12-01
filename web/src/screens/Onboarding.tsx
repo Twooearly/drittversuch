@@ -133,6 +133,7 @@ export function Onboarding() {
   return (
     <div class="screen flex min-h-dvh flex-col justify-center">
       <div class="pb-6 text-center text-white">
+        <img src="/favicon.svg" alt="" class="mx-auto mb-3 w-32" />
         <h1 class="logo font-display text-5xl">DRITTVERSUCH</h1>
         <p class="mt-2 font-bold">Deine Noten. Als Rubbellos.</p>
       </div>

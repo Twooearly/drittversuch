@@ -93,6 +93,20 @@ select {
   font-size: clamp(1.7rem, 9vw, 2.8rem);
 }
 
+/* Kopfzeile der Startseite: Los und Schriftzug neben drei Knöpfen, auch bei 320 px */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.brand-los {
+  width: clamp(2.1rem, 11vw, 3rem);
+  flex: none;
+}
+.brand .logo {
+  font-size: clamp(0.75rem, calc(7.2vw - 10.5px), 1.5rem);
+}
+
 .section-title {
   color: #fff;
   font-weight: 800;
