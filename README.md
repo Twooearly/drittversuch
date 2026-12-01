@@ -114,8 +114,8 @@ Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen.
   umgelegt wird, könnte das nutzen. Inoffiziell – zu prüfen: geht es in der installierten App, auch beim Wischen (nicht nur
   beim Tippen), und wie oft hintereinander. Wenn ja: Vibration-Schalter in den Einstellungen auf dem iPhone wieder freigeben.
 
-- **Verpackung am Gerät feinjustieren (nach dem Deploy):** wie zäh die Naht ist (`GRAB`, `SLIP`, `COMMIT` in
-  `web/src/components/Pack.tsx`), wie weit der Streifen sich biegt und wie die Hälften wegfliegen (`strip-fly`,
+- **Verpackung am Gerät feinjustieren (nach dem Deploy):** wie zäh die Naht ist (`GRAB`, `SLIP`, `COMMIT`, `SPREAD` in
+  `web/src/components/Pack.tsx`), wie weit der Streifen sich biegt und wie die Hälften wegfliegen (`strip-fall`,
   `body-pull` in `web/src/style.css`, `emerge` in `web/src/screens/TicketScreen.tsx`). Im Browser am Mac geprüft, mit dem Finger noch nicht.
 
 **Vor dem Livegang entfernen** (nur zum Testen da):

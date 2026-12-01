@@ -11,9 +11,14 @@ import { PACK_VARS } from './packShape'
 export const SEAM = 0.82
 const TEETH = 26
 const AMP = 2
+/** Der Streifen besteht aus schmalen Scheiben, damit er sich beim Reißen in einer weichen Kurve löst */
+const SLICES = 18
+/** So weit (px) steht sein loses Ende am Schluss ab, und wie stark sich die Kurve krümmt */
+const SPREAD = 22
+const CURVE = 1.7
 /** Ab diesem Anteil reißt die Packung beim Loslassen ganz auf, darunter schnappt sie zurück */
 const COMMIT = 0.85
-/** So weit (px) darf der Finger links bzw. rechts der Naht ansetzen und abweichen */
+/** So weit (px) darf der Finger auf der Packung links bzw. rechts der Naht ansetzen und abweichen; darüber und darunter ist es egal */
 const GRAB = 38
 const SLIP = 70
 
@@ -51,6 +56,9 @@ const BODY_SHAPE = (() => {
   for (let k = 0; k <= TEETH; k++) pts.push(pt(k / TEETH, k % 2 ? AMP : -AMP))
   return `polygon(${[...pts, '0% 100%', '0% 0%'].join(', ')})`
 })()
+
+/** Scheiben des Streifens; sie überlappen etwas, damit in der Kurve keine Fugen aufgehen */
+const STRIP_SHAPES = Array.from({ length: SLICES }, (_, i) => stripShape(Math.max(0, i / SLICES - 0.006), Math.min(1, (i + 1) / SLICES + 0.006)))
 
 const VARS = { ...PACK_VARS, '--seam': `${SEAM * 100}%` }
 
@@ -101,27 +109,28 @@ interface UnwrapProps {
 export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
   ensurePackFoil()
   const pack = useRef<HTMLDivElement>(null)
-  const rest = useRef<HTMLDivElement>(null)
-  const torn = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [tearing, setTearing] = useState(false)
   const [nudge, setNudge] = useState(0)
   const [dir, setDir] = useState(1)
-  const s = useRef({ grip: false, dir: 1, amount: 0, box: null as DOMRect | null, lastY: 0, lastT: 0, flakeAt: 0, buzzAt: 0, frame: 0, back: 0, done: false })
+  const s = useRef({ grip: false, dir: 1, amount: 0, box: null as DOMRect | null, lastF: 0, lastY: 0, lastT: 0, flakeAt: 0, buzzAt: 0, frame: 0, back: 0, done: false })
 
   const paint = () => {
     const st = s.current
     st.frame = 0
     const a = st.amount
-    const r = rest.current
-    const t = torn.current
-    if (!r || !t) return
-    const pivot = st.dir === 1 ? a : 1 - a
-    r.style.clipPath = st.dir === 1 ? stripShape(a, 1) : stripShape(0, 1 - a)
-    t.style.clipPath = st.dir === 1 ? stripShape(0, a) : stripShape(1 - a, 1)
-    t.style.transformOrigin = `${SEAM * 100}% ${pivot * 100}%`
-    // Der abgerissene Teil biegt sich um die Rissstelle nach rechts weg
-    t.style.transform = `rotate(${(st.dir * 20 * Math.pow(a, 0.8)).toFixed(2)}deg) translateX(${(a * 5).toFixed(1)}px)`
+    const slices = strip.current?.children
+    if (!slices) return
+    const h = pack.current!.clientHeight
+    for (let i = 0; i < SLICES; i++) {
+      const y = (i + 0.5) / SLICES
+      // Abstand zur Rissspitze: dort liegt der Streifen noch an, zum losen Ende hin steht er immer weiter ab
+      const d = Math.max(0, a - (st.dir === 1 ? y : 1 - y))
+      const x = SPREAD * Math.pow(d, CURVE)
+      const angle = Math.atan((CURVE * SPREAD * Math.pow(d, CURVE - 1)) / h)
+      ;(slices[i] as HTMLElement).style.transform = d ? `translateX(${x.toFixed(2)}px) rotate(${(st.dir * angle).toFixed(4)}rad)` : ''
+    }
   }
   const schedule = () => {
     if (!s.current.frame) s.current.frame = requestAnimationFrame(paint)
@@ -157,7 +166,10 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
   const snapBack = () => {
     const st = s.current
     const from = st.amount
-    if (from <= 0) return
+    if (from <= 0) {
+      setTearing(false)
+      return
+    }
     const t0 = performance.now()
     const step = (now: number) => {
       const k = Math.min(1, (now - t0) / 260)
@@ -179,53 +191,66 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
     else snapBack()
   }
 
+  // Gegriffen wird auf dem ganzen Bildschirm: Wer über der Packung ansetzt und bis darunter durchzieht, reißt sie auf
   const down = (e: PointerEvent) => {
     const st = s.current
-    if (st.done) return
-    if (calm) {
-      finish()
-      return
-    }
+    if (st.done || !e.isPrimary || (e.target as HTMLElement).closest('button')) return
     const box = pack.current!.getBoundingClientRect()
     const at = (e.clientY - box.top) / box.height
     const dx = e.clientX - (box.left + box.width * SEAM)
-    // Ansetzen nur an der Naht, und zwar an einem ihrer Enden (bzw. dort, wo der Riss schon ist)
+    const onPack = at >= 0 && at <= 1
+    if (calm) {
+      if (onPack && e.clientX >= box.left && e.clientX <= box.right) finish()
+      return
+    }
+    // Auf der Packung nur an der Naht, und zwar an einem ihrer Enden (bzw. dort, wo der Riss schon ist)
     const nearEnd = st.amount > 0 ? Math.abs((st.dir === 1 ? at : 1 - at) - st.amount) < 0.3 : at < 0.3 || at > 0.7
-    if (Math.abs(dx) > GRAB || !nearEnd) {
+    if (onPack && (Math.abs(dx) > GRAB || !nearEnd)) {
       setNudge((n) => n + 1)
       return
     }
     cancelAnimationFrame(st.back)
-    if (st.amount <= 0) {
-      st.dir = at < 0.5 ? 1 : -1
-      setDir(st.dir)
+    if (st.amount <= 0 || !onPack) {
+      const dir = at < 0.5 ? 1 : -1
+      if (dir !== st.dir) st.amount = 0
+      st.dir = dir
+      setDir(dir)
+      paint()
     }
     st.grip = true
     st.box = box
+    st.lastF = st.dir === 1 ? at : 1 - at
+    // Wer auf dem Ende der Naht ansetzt, hat dieses Stück schon in der Hand
+    if (onPack && st.amount <= 0) st.lastF = 0
     st.lastY = e.clientY
     st.flakeAt = e.clientY
+    st.buzzAt = 0
     st.lastT = performance.now()
-    pack.current!.setPointerCapture?.(e.pointerId)
-    setTearing(true)
+    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
   }
 
   const move = (e: PointerEvent) => {
     const st = s.current
     if (!st.grip || !st.box) return
     const box = st.box
+    const at = (e.clientY - box.top) / box.height
+    const f = st.dir === 1 ? at : 1 - at
+    const was = st.lastF
+    st.lastF = f
     if (Math.abs(e.clientX - (box.left + box.width * SEAM)) > SLIP) {
-      letGo()
+      // Neben der Packung ist die Seite egal; auf ihr rutscht der Finger von der Naht
+      if (at > 0 && at < 1) letGo()
       return
     }
-    const at = (e.clientY - box.top) / box.height
-    const f = Math.max(0, Math.min(1, st.dir === 1 ? at : 1 - at))
     const now = performance.now()
     const speed = Math.abs(e.clientY - st.lastY) / Math.max(1, now - st.lastT)
     st.lastY = e.clientY
     st.lastT = now
-    // Nur zusammenhängend weiterreißen – wer vorne neu ansetzt, kommt nicht weiter
-    if (f > st.amount && f - st.amount < 0.4) {
-      st.amount = f
+    // Nur zusammenhängend weiterreißen: der Weg seit dem letzten Punkt muss durch die Rissspitze gehen.
+    // So zählt auch ein schneller Zug, von dem der Browser nur wenige Punkte meldet.
+    if (f > st.amount && was <= st.amount + 0.12) {
+      if (st.amount <= 0) setTearing(true)
+      st.amount = Math.min(1, f)
       scratchSound(Math.max(0.5, speed * 1.4))
       if (Math.abs(e.clientY - st.flakeAt) > 14) {
         st.flakeAt = e.clientY
@@ -253,7 +278,7 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
     <>
     {/* Eigene Ebene: beim Öffnen liegt das Los zwischen Hintergrund und Packung */}
     <div class={`unwrap-backdrop ${open ? 'is-open' : ''}`} />
-    <div class={`unwrap ${open ? 'is-open' : ''}`}>
+    <div class={`unwrap ${open ? 'is-open' : ''}`} onPointerDown={down} onPointerMove={move} onPointerUp={letGo} onPointerCancel={letGo}>
       <header class="unwrap-head">
         <button type="button" class="btn btn-ghost btn-sm px-2 text-white" onClick={onBack}>
           ‹ Lose
@@ -264,10 +289,6 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
           ref={pack}
           class={`pack pack-big ${morphed ? '' : 'is-pop'} ${tearing ? 'is-tearing' : ''} ${dir === -1 ? 'is-up' : ''}`}
           style={{ ...VARS, viewTransitionName: open ? 'none' : 'pack', '--dir': dir }}
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={letGo}
-          onPointerCancel={letGo}
           aria-hidden="true"
         >
           <div class="pack-inside" style={{ '--inside': INSIDE[ticket.kind] }} />
@@ -278,13 +299,12 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
             </div>
             <Print ticket={ticket} />
           </div>
-          <div class="pack-strip">
-            <div ref={rest} class="pack-foil">
-              <Foil perf />
-            </div>
-            <div ref={torn} class="pack-foil">
-              <Foil perf />
-            </div>
+          <div class="pack-strip" ref={strip}>
+            {STRIP_SHAPES.map((clipPath, i) => (
+              <div key={i} class="pack-foil" style={{ clipPath, transformOrigin: `${SEAM * 100}% ${((i + 0.5) / SLICES) * 100}%` }}>
+                <Foil perf />
+              </div>
+            ))}
           </div>
           <span class="pack-guide" />
         </div>
