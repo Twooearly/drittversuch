@@ -1,6 +1,7 @@
 services:
   drittversuch:
-    build: .
+    # Gebaut von .github/workflows/image.yml
+    image: ghcr.io/twooearly/drittversuch:${DRITTVERSUCH_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     environment:

@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-FROM node:24-alpine AS build
+# Beide Bau-Stufen laufen auf der Architektur des Build-Rechners: ihr Ergebnis ist reines JavaScript
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY web/package.json web/
@@ -8,16 +9,22 @@ RUN npm ci
 COPY web web
 RUN npm run build
 
+FROM --platform=$BUILDPLATFORM node:24-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY web/package.json web/
+COPY server/package.json server/
+RUN npm ci --omit=dev -w server
+
 FROM node:24-alpine
 RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 ENV NODE_ENV=production TZ=Europe/Berlin HOST=0.0.0.0 PORT=8787 DATA_DIR=/data NAK_BIN=/usr/local/bin/nak WEB_DIR=/app/web/dist
 # Das nak-Binary (statisch gebaut) liest das CIS aus
 COPY --from=ghcr.io/raindancer118/nak-api:latest /usr/local/bin/nak /usr/local/bin/nak
-COPY package.json package-lock.json ./
-COPY web/package.json web/
+COPY package.json ./
 COPY server/package.json server/
-RUN npm ci --omit=dev -w server && npm cache clean --force
+COPY --from=deps /app/node_modules node_modules
 COPY server/src server/src
 COPY --from=build /app/web/dist web/dist
 RUN install -d -o node -m 0700 /data

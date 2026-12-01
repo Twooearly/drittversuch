@@ -46,7 +46,7 @@ export const T = {
   /** Startseite: das CIS lehnt das gespeicherte Passwort ab */
   neuAnmelden: {
     titel: 'Passwort vom CIS abgelehnt',
-    text: 'Falls du dein Passwort geändert hast, musst du dich neu anmelden. Drittversuch speichert dein Passwort nicht.',
+    text: 'Falls du dein Passwort geändert hast, gib hier das neue ein. Es bleibt auf diesem Gerät.',
     feld: (login: string) => `Neues Passwort für ${login}`,
     knopf: 'Neu anmelden',
   },

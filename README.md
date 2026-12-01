@@ -55,9 +55,15 @@ Noten durch den Arbeitsspeicher des Servers. Wer mitmacht, vertraut also dem Bet
 ## Betrieb
 
 ```sh
-cp .env.example .env      # CIS_USER, CIS_PASS, INVITE_CODE ausfüllen
-docker compose up -d --build
+# Auf dem Server liegen nur docker-compose.yml und .env (Vorlage: .env.example)
+docker compose pull && docker compose up -d
 ```
+
+Das Image `ghcr.io/twooearly/drittversuch` (amd64 und arm64) baut GitHub bei jedem Push auf `main`, sofern die Tests
+durchlaufen. Zurückrollen: `DRITTVERSUCH_TAG=sha-…` in die `.env` und erneut `up -d`. Ist das Paket privat, braucht der
+Server einmalig `docker login ghcr.io` mit einem Token (classic) mit `read:packages`.
+
+Die Daten liegen im Volume `naklos-data`; es darf beim Aktualisieren nicht gelöscht werden.
 
 Der Container lauscht auf `127.0.0.1:8787`. Davor gehört ein Reverse Proxy mit HTTPS (ohne HTTPS gibt es weder
 Installation noch Benachrichtigungen), zum Beispiel mit Caddy:
