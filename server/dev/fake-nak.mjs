@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 if (process.env.CIS_PASS === 'falsch') {
-  console.error('CIS login: invalid credentials')
+  console.error('CIS login: login failed — wrong credentials?')
   process.exit(1)
 }
 if (process.env.CIS_PASS === 'kaputt') {
@@ -18,7 +18,7 @@ const text = readFileSync(file, 'utf8')
 // Optional: steht in der Fixture ein "password", gilt nur dieses (zum Testen eines Passwortwechsels)
 const { password } = JSON.parse(text)
 if (password && process.env.CIS_PASS !== password) {
-  console.error('CIS login: invalid credentials')
+  console.error('CIS login: login failed — wrong credentials?')
   process.exit(1)
 }
 process.stdout.write(text)

@@ -14,10 +14,17 @@ let running: Promise<number> | null = null
  * Beim allerersten Abruf (auf keinem Gerät gibt es schon einen Stand) wird jede vorhandene Note ein nachgeholtes Los.
  */
 export function sync(creds?: Creds): Promise<number> {
-  running ??= run(creds).finally(() => {
-    running = null
+  if (!creds) {
+    if (running) return running
+    // Mit abgelehntem Login nicht weiter probieren: jeder Versuch zählt als Fehlversuch und würde das Konto sperren
+    if (getState().loginFailed) return Promise.reject(new ApiError('login'))
+  }
+  // Eine Anmeldung darf sich nicht an einen laufenden Abgleich mit dem alten Passwort hängen
+  const next = (running ? running.catch(() => {}).then(() => run(creds)) : run(creds)).finally(() => {
+    if (running === next) running = null
   })
-  return running
+  running = next
+  return next
 }
 
 async function run(override?: Creds): Promise<number> {
@@ -29,10 +36,11 @@ async function run(override?: Creds): Promise<number> {
 
   // Erst den Stand der anderen Geräte – sonst würde ein neues Gerät alles als nachgeholt anlegen
   let pulled = false
+  let oldMerged = false
   let rev = 0
   try {
     // Neues Passwort = neue Ablage: vorher den letzten Stand aus der alten einmischen, damit nichts verloren geht
-    if (vault && vault.id !== keys.id) await vaultOp(() => pull(vault)).catch(() => {})
+    if (vault && vault.id !== keys.id) oldMerged = await vaultOp(() => pull(vault)).then(() => true, () => false)
     // Bei einer Anmeldung: ein offener Löschantrag wird damit abgebrochen
     rev = await vaultOp(() => pull(keys, !!override))
     pulled = true
@@ -55,11 +63,16 @@ async function run(override?: Creds): Promise<number> {
   }
 
   if (pulled && getState().vault?.id === keys.id) {
-    await vaultOp(() => push(keys)).catch(async (e) => {
-      const reason = removal(e)
-      if (reason) await endSession(reason)
-    })
-    if (vault && vault.id !== keys.id) void deleteVault(vault.id, getState().code).catch(() => {})
+    const pushed = await vaultOp(() => push(keys)).then(
+      () => true,
+      async (e) => {
+        const reason = removal(e)
+        if (reason) await endSession(reason)
+        return false
+      },
+    )
+    // Die alte Ablage erst löschen, wenn ihr Inhalt sicher in der neuen liegt
+    if (vault && vault.id !== keys.id && oldMerged && pushed) void deleteVault(vault.id, getState().code).catch(() => {})
   }
   if (failure) throw failure
   return fresh
@@ -75,6 +88,8 @@ async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<numb
   const fresh = newGrades(known ?? [], modules)
   const tickets = await Promise.all(fresh.map(async (m) => createTicket(m, { ...(await ticketIdentity(keys, gradeKey(m))), backfill: first })))
 
+  // Lose vor `known` speichern: bricht es dazwischen ab, legt der nächste Abgleich sie noch einmal an statt nie
+  addTickets(tickets)
   update({
     creds,
     loginFailed: false,
@@ -85,7 +100,6 @@ async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<numb
     known: [...(known ?? []), ...fresh.map(gradeKey)],
     ...(vault?.id !== keys.id ? { vault: keys, vaultRev: rev } : {}),
   })
-  addTickets(tickets)
   if (moduleNrs.join() !== oldModules.join()) void refreshSubscription()
   return fresh.length
 }
@@ -184,6 +198,7 @@ async function push(keys: VaultKeys, keepalive = false): Promise<void> {
     if (result.current) absorb(keys, await open(keys, result.current.data), result.current.rev)
     else update({ vaultRev: 0 })
   }
+  throw new ApiError('network')
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -200,6 +215,18 @@ export function flushPush(keepalive = false): Promise<void> {
   const keys = getState().vault
   if (!keys || running) return Promise.resolve()
   return vaultOp(() => push(keys, keepalive)).catch(() => {})
+}
+
+/** Vor dem Abmelden: alles hochladen; wirft, wenn das nicht geklappt hat */
+export async function pushAll(): Promise<void> {
+  clearTimeout(timer)
+  await running?.catch(() => {})
+  const keys = getState().vault
+  if (!keys) return
+  await vaultOp(() => push(keys)).catch((e) => {
+    // Löschung beantragt oder ausgeführt: hochladen geht nicht mehr und soll auch nicht
+    if (!removal(e)) throw e
+  })
 }
 
 /** Beim Abmelden: der Stand im Speicher gehört zur alten Person */

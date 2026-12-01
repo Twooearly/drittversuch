@@ -8,7 +8,7 @@ import { readJson, writeJson } from './store.ts'
 
 interface SeenState {
   salt: string
-  /** je Account: Modulnummer → Hash aus Note und Versuch. Notenwerte stehen hier nie im Klartext. */
+  /** je Account: „Modulnummer:Hash“ → Hash aus Note und Versuch (ältere Einträge: nur Modulnummer). Notenwerte stehen hier nie im Klartext. */
   accounts: Record<string, Record<string, string>>
 }
 
@@ -22,7 +22,9 @@ export interface WatcherDeps {
 
 function normalize(m: NakModule): string {
   const numeric = typeof m.grade_value === 'number' ? m.grade_value.toFixed(1) : m.grade.replace(/\(.*?\)/g, '').trim().toLowerCase()
-  return `${numeric}|${m.attempt ?? 1}`
+  // Wie attemptOf in der App
+  const attempt = m.attempt || Number(/\((\d+)\.\s*Versuch\)/.exec(m.grade)?.[1] ?? 1)
+  return `${numeric}|${attempt}`
 }
 
 export class Watcher {
@@ -66,11 +68,11 @@ export class Watcher {
   async tick(): Promise<string[]> {
     if (this.busy) return []
     this.busy = true
-    const announced: string[] = []
+    const fresh: NakModule[] = []
     try {
       const state = await readJson<SeenState>(this.file, { salt: randomBytes(16).toString('hex'), accounts: {} })
       // Was ein Account schon gemeldet hat, meldet ein zweiter nicht nochmal
-      const everSeen = new Set(Object.values(state.accounts).flatMap((a) => Object.entries(a).map(([nr, h]) => `${nr}:${h}`)))
+      const everSeen = new Set(Object.values(state.accounts).flatMap((a) => Object.entries(a).map(([k, h]) => (k.endsWith(`:${h}`) ? k : `${k}:${h}`))))
 
       for (const account of this.deps.accounts) {
         const sessionDir = path.join(this.deps.dataDir, `watch-${account.id}`)
@@ -83,26 +85,30 @@ export class Watcher {
           continue
         }
         const baseline = !(account.id in state.accounts)
+        // Eine leere Antwort taugt nicht als Ausgangslage: danach gälte jede alte Note als neu
+        if (baseline && !modules.length) continue
         const seen = (state.accounts[account.id] ??= {})
         for (const m of modules) {
           if (!m.grade.trim() || !m.module_nr) continue
           const hash = createHash('sha256').update(`${state.salt}|${m.module_nr}|${normalize(m)}`).digest('hex').slice(0, 32)
-          if (seen[m.module_nr] === hash) continue
-          seen[m.module_nr] = hash
           const key = `${m.module_nr}:${hash}`
+          seen[key] = hash
           // Erster Lauf eines Accounts legt nur die Ausgangslage fest
           if (baseline || everSeen.has(key)) continue
           everSeen.add(key)
-          const sent = await this.deps.notify({ type: 'new-ticket', module_nr: m.module_nr, title: m.title })
-          this.deps.log(`Neue Note in ${m.module_nr}: ${sent} Benachrichtigung(en) verschickt.`)
-          announced.push(m.module_nr)
+          fresh.push(m)
         }
         if (baseline) this.deps.log(`Watcher ${account.id}: Ausgangslage mit ${Object.keys(seen).length} Noten gespeichert.`)
       }
+      // Erst merken, dann melden: sonst käme bei voller Platte in jedem Durchlauf dieselbe Nachricht
       await writeJson(this.file, state)
+      for (const m of fresh) {
+        const sent = await this.deps.notify({ type: 'new-ticket', module_nr: m.module_nr, title: m.title })
+        this.deps.log(`Neue Note in ${m.module_nr}: ${sent} Benachrichtigung(en) verschickt.`)
+      }
     } finally {
       this.busy = false
     }
-    return announced
+    return fresh.map((m) => m.module_nr)
   }
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -146,6 +146,64 @@ test('Watcher: erster Lauf ist still, danach meldet er neue und geänderte Noten
   // Auf der Platte liegen nur Hashes
   const seen = await readFile(path.join(dataDir, 'seen.json'), 'utf8')
   assert.ok(!/1,3|2,3|1\.3|2\.3|Modul/.test(seen))
+})
+
+test('Watcher: Versuche getrennt, leere Ausgangslage, alte Einträge und fehlgeschlagenes Speichern', async () => {
+  const dataDir = await tmp()
+  const file = path.join(dataDir, 'seen.json')
+  let modules: NakModule[] = []
+  let pushes = 0
+  const watcher = new Watcher({ dataDir, accounts: [{ id: 'o', user: 'u', pass: 'p' }], fetch: async () => modules, notify: async () => ++pushes, log: () => {} })
+  await watcher.tick()
+  // Zwei Zeilen für dasselbe Modul; die leere Antwort davor zählt nicht als Ausgangslage
+  modules = [mod('I1', '5,0'), mod('I1', '3,0', { attempt: 2 })]
+  for (let i = 0; i < 3; i++) assert.deepEqual(await watcher.tick(), [])
+  // Ohne attempt steht der Versuch nur im Text
+  modules = [mod('I1', '5,0'), mod('I1', '5,0 (2.Versuch)', { grade_value: 5, attempt: undefined })]
+  assert.deepEqual(await watcher.tick(), ['I1'])
+  assert.deepEqual(await watcher.tick(), [])
+
+  // Einträge aus der Zeit vor „Modulnummer:Hash“ melden sich nach dem Update nicht neu
+  const state = JSON.parse(await readFile(file, 'utf8'))
+  const [key, hash] = Object.entries<string>(state.accounts.o)[0]
+  state.accounts.o = { [key.split(':')[0]]: hash }
+  await writeFile(file, JSON.stringify(state))
+  modules = [mod('I1', '5,0')]
+  assert.deepEqual(await watcher.tick(), [])
+
+  // Nicht gespeichert heißt nicht gemeldet
+  const before = pushes
+  modules = [mod('I1', '1,0')]
+  await chmod(dataDir, 0o500)
+  try {
+    await assert.rejects(watcher.tick())
+  } finally {
+    await chmod(dataDir, 0o700)
+  }
+  assert.equal(pushes, before)
+})
+
+test('nak: nur die echte Ablehnung zählt als falscher Login', async () => {
+  const { fetchGrades } = await import('../src/nak.ts')
+  const bin = path.join(await tmp(), 'nak')
+  for (const [text, kind] of [
+    ['CIS login: login failed — wrong credentials?', 'login'],
+    ['CIS login: fetch login page: EOF', 'unavailable'],
+    ['CIS login: post login: unexpected status 502', 'unavailable'],
+  ]) {
+    await writeFile(bin, `#!/bin/sh\necho '${text}' >&2\nexit 1\n`)
+    await chmod(bin, 0o700)
+    await assert.rejects(fetchGrades(bin, { user: 'u', pass: 'p' }, path.dirname(bin)), { kind })
+  }
+})
+
+test('30 Leute hinter einer Adresse bekommen alle ihre Noten', async () => {
+  const { app } = await setup()
+  const res = await Promise.all(
+    Array.from({ length: 30 }, (_, i) => app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: String(1000 + i), pass: 'p' } })),
+  )
+  assert.ok(res.every((r) => r.statusCode === 200))
+  await app.close()
 })
 
 test('Watcher: ein CIS-Ausfall verschickt nichts und verliert keinen Stand', async () => {

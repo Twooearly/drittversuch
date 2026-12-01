@@ -5,7 +5,7 @@ import { ERROR_TEXT, requestDeletion } from '../lib/api'
 import { SCALE } from '../lib/grades'
 import { disablePush, enablePush, isIOS, isStandalone, pushProblem, pushSupported, testPush } from '../lib/push'
 import { addTickets, getState, update, useStore, wipe } from '../lib/store'
-import { endSession, forgetSynced, syncErrorKind } from '../lib/sync'
+import { endSession, forgetSynced, pushAll, syncErrorKind } from '../lib/sync'
 import { createDemoStack, createDemoTicket } from '../lib/tickets'
 import type { TicketKind } from '../lib/types'
 import { T } from '../texte'
@@ -39,6 +39,7 @@ export function Settings() {
   const [pushNote, setPushNote] = useState('')
   const [test, setTest] = useState<'idle' | 'busy' | 'sent' | 'error'>('idle')
   const [busy, setBusy] = useState(false)
+  const [unsaved, setUnsaved] = useState(false)
   const [deletionError, setDeletionError] = useState('')
   const info = useRef<HTMLDialogElement>(null)
   const logoutDialog = useRef<HTMLDialogElement>(null)
@@ -72,6 +73,17 @@ export function Settings() {
   }
 
   const logout = async () => {
+    setBusy(true)
+    // Beim zweiten Antippen nach der Warnung ohne Hochladen abmelden
+    if (!unsaved) {
+      try {
+        await pushAll()
+      } catch {
+        setUnsaved(true)
+        setBusy(false)
+        return
+      }
+    }
     await disablePush()
     forgetSynced()
     await wipe()
@@ -200,7 +212,10 @@ export function Settings() {
         {creds && <p class="mt-2 text-sm opacity-70">{T.einstellungen.daten.angemeldetAls(creds.user)}</p>}
 
         <div class="mt-3 grid gap-3">
-          <button type="button" class="btn btn-outline" onClick={() => logoutDialog.current?.showModal()}>
+          <button type="button" class="btn btn-outline" onClick={() => {
+            setUnsaved(false)
+            logoutDialog.current?.showModal()
+          }}>
             {T.einstellungen.daten.abmelden}
           </button>
           {vault && (
@@ -223,14 +238,19 @@ export function Settings() {
         ref={logoutDialog}
         title={T.einstellungen.abmeldenFenster.titel}
         actions={
-          <button type="button" class="btn btn-primary" onClick={logout}>
-            {T.einstellungen.abmeldenFenster.knopf}
+          <button type="button" class="btn btn-primary" disabled={busy} onClick={logout}>
+            {busy ? <span class="loading loading-spinner loading-sm" /> : unsaved ? T.einstellungen.abmeldenFenster.trotzdem : T.einstellungen.abmeldenFenster.knopf}
           </button>
         }
       >
         {T.einstellungen.abmeldenFenster.absaetze.map((a, i) => (
           <p key={i}>{a}</p>
         ))}
+        {unsaved && (
+          <p class="font-bold text-error" role="alert">
+            {T.einstellungen.abmeldenFenster.nichtGesichert}
+          </p>
+        )}
       </Modal>
 
       <Modal

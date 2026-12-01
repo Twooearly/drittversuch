@@ -295,6 +295,8 @@ export const T = {
         'Auf dem Server bleibt die verschlüsselte Kopie. Meldest du dich wieder an, ist alles zurück.',
       ],
       knopf: 'Abmelden',
+      nichtGesichert: 'Dein letzter Stand konnte nicht hochgeladen werden. Wenn du dich jetzt abmeldest, kann er verloren gehen.',
+      trotzdem: 'Trotzdem abmelden',
     },
 
     loeschenFenster: {

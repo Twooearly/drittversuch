@@ -85,8 +85,8 @@ export function fetchGrades(nakBin: string, creds: { user: string; pass: string 
           (error, stdout, stderr) => {
             if (error) {
               // stderr kann nichts Persönliches außer dem Fehlertext enthalten; trotzdem nur klassifizieren
-              const text = String(stderr)
-              const login = /login|anmeld|passwor|credential/i.test(text) && !/timeout|no such host|connection|dial/i.test(text)
+              // Nur genau die Ablehnung von nak (ErrLoginRejected); beim Aktualisieren von nak prüfen, ob sie noch so heißt
+              const login = String(stderr).includes('login failed — wrong credentials?')
               reject(new NakError(login ? 'login' : 'unavailable', login ? 'CIS-Login abgelehnt' : 'CIS nicht erreichbar'))
               return
             }

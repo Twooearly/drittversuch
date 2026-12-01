@@ -69,6 +69,10 @@ export function TicketScreen({ id }: { id: string }) {
   useEffect(() => {
     if (!ticket) location.hash = '#/'
   }, [ticket])
+  // Gewonnen, aber vor dem Speichern geschlossen (oder auf zwei Geräten zusammen): jetzt abschließen
+  useEffect(() => {
+    if (finale && ticket && !ticket.done) updateTicket(ticket.id, { done: true, doneAt: Date.now() })
+  }, [finale])
   if (!ticket) return null
 
   const win = () => {

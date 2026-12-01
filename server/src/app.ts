@@ -79,7 +79,8 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
   app.post('/api/code', { preHandler: invited, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (_req, reply) => reply.code(204).send())
 
   // Relay: Login rein, Noten raus. Der Sitzungsordner lebt nur für diesen einen Abruf.
-  app.post('/api/grades', { preHandler: invited, config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (req, reply) => {
+  // Großzügig je Adresse: im Hochschul-WLAN teilen sich alle eine. Gegen Raten hilft die Grenze je Konto.
+  app.post('/api/grades', { preHandler: invited, config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = (req.body ?? {}) as Record<string, unknown>
     const user = normalizeLogin(text(body.user, 100) ?? '')
     const pass = text(body.pass, 300)
@@ -124,7 +125,7 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     return VAULT_ID.test(id) ? id : null
   }
 
-  app.get('/api/vault/:id', { preHandler: invited, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+  app.get('/api/vault/:id', { preHandler: invited, config: { rateLimit: { max: 240, timeWindow: '1 minute' } } }, async (req, reply) => {
     const id = vaultId(req)
     if (!id) return reply.code(400).send({ error: 'input' })
     reply.header('cache-control', 'no-store')
@@ -149,7 +150,7 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
 
   app.put(
     '/api/vault/:id',
-    { preHandler: invited, bodyLimit: MAX_DATA + 4096, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    { preHandler: invited, bodyLimit: MAX_DATA + 4096, config: { rateLimit: { max: 240, timeWindow: '1 minute' } } },
     async (req, reply) => {
       const id = vaultId(req)
       const body = (req.body ?? {}) as { data?: unknown; rev?: unknown }
