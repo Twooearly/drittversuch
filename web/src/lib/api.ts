@@ -30,7 +30,7 @@ async function call<T>(path: string, code: string, init: RequestInit = {}): Prom
   throw new ApiError('cis')
 }
 
-export function fetchGrades(creds: Creds, code: string): Promise<{ modules: ApiModule[] }> {
+export function fetchGrades(creds: Creds, code: string): Promise<{ modules: ApiModule[]; tester?: boolean }> {
   return call('/api/grades', code, { method: 'POST', body: JSON.stringify(creds) })
 }
 

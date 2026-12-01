@@ -6,7 +6,7 @@
  * - `n === 1 ? … : …` heißt: links vom Doppelpunkt die Einzahl, rechts die Mehrzahl.
  * - „Screenreader“ markiert Texte, die man nicht sieht, die aber vorgelesen werden.
  *
- * Nicht hier: Probe-Los (fliegt vor dem Livegang raus), Seriennummer der Lose und Login-Domain (gehören zur Logik).
+ * Nicht hier: Probe-Los (sehen nur Testnutzer), Seriennummer der Lose und Login-Domain (gehören zur Logik).
  */
 
 const lose = (n: number) => (n === 1 ? 'ein Los' : `${n} Lose`)
@@ -219,6 +219,8 @@ export const T = {
     fertig: {
       titel: 'Alles bereit',
       text: (n: number) => `${n === 1 ? 'Dein Los wartet.' : `${n} Lose warten.`} Viel Glück beim Rubbeln!`,
+      /** Wenn im CIS noch keine Note steht */
+      leer: 'Sobald eine Note im CIS steht, liegt hier dein erstes Los.',
       knopf: 'Zum Stapel',
     },
   },

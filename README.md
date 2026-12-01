@@ -89,7 +89,7 @@ npm install
 npm test                  # Los-Logik, Noten-Abgleich, Relay, Push, Watcher
 
 # Server ohne CIS: ein Fake-Binary liefert server/dev/fixture.json
-NAK_BIN=$PWD/server/dev/fake-nak.mjs ADMIN_TOKEN=admin npm run dev:server
+NAK_BIN=$PWD/server/dev/fake-nak.mjs ADMIN_TOKEN=admin TEST_USERS=12345 npm run dev:server
 npm run dev               # Frontend mit Hot Reload, leitet /api an den Server weiter
 ```
 
@@ -98,7 +98,11 @@ Einladungscode in der Entwicklung: `dev`. Login im echten Format (`12345@nordaka
 Abgleich ein Los. Benachrichtigungen und Offline-Betrieb gibt es nur im gebauten Stand (`npm run build`, dann
 `npm start`).
 
-Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen und der Stapel mit 3, 8 oder 20 Losen füllen.
+**Testnutzer:** `CIS_USER` und alle Logins in `TEST_USERS` (`.env`, durch Komma getrennt). Ob jemand dazugehört, sagt der
+Server nur nach erfolgreichem CIS-Login; nach einer Änderung `docker compose up -d`. Alle anderen sehen keine Probe-Lose.
+Probe-Lose bleiben auf dem Gerät und werden nicht synchronisiert.
+
+Als Testnutzer lassen sich unter **Einstellungen → Probe-Los** Los-Art und Note frei wählen und der Stapel mit 3, 8 oder 20 Losen füllen.
 
 ## Noch offen
 
@@ -119,12 +123,6 @@ Unter **Einstellungen → Probe-Los** lassen sich Los-Art und Note frei wählen 
 - **Verpackung am Gerät feinjustieren (nach dem Deploy):** wie zäh die Naht ist (`GRAB`, `SLIP`, `COMMIT`, `SPREAD` in
   `web/src/components/Pack.tsx`), wie weit der Streifen sich biegt und wie die Hälften wegfliegen (`strip-fall`,
   `body-pull` in `web/src/style.css`, `emerge` in `web/src/screens/TicketScreen.tsx`). Im Browser am Mac geprüft, mit dem Finger noch nicht.
-
-**Vor dem Livegang entfernen** (nur zum Testen da):
-
-- Probe-Los (Onboarding-Schritt „Probe-Los rubbeln“ bzw. „Erst ein Probe-Los“, `createDemoTicket`)
-- Manuelles Los in den Einstellungen (Abschnitt „Probe-Los“ mit freier Los-Art und Note)
-- „Stapel füllen“ und „Probe-Lose entfernen“ im selben Abschnitt (`createDemoStack`)
 
 - Benachrichtigungen kommen nur für Module, die der Betreiber selbst belegt. Andere Wahlmodule erscheinen beim Öffnen
   der App. Weitere Watcher-Accounts sind in `server/src/config.ts` vorbereitet.

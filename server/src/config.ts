@@ -25,8 +25,21 @@ export interface Config {
   watchIntervalMin: number
   /** Watcher-Accounts. V1: nur der Betreiber; Helfer für Wahlmodule kämen hier dazu. */
   accounts: Account[]
+  /** Logins, die sich Probe-Lose geben dürfen (normalisiert). Der Betreiber gehört immer dazu. */
+  testUsers: Set<string>
   vapidSubject: string
   trustProxy: boolean
+}
+
+/** Wie in der App: klein, ohne Leerzeichen, die Nummer allein bekommt die Hochschul-Domain */
+export function normalizeLogin(input: string): string {
+  const value = input.replace(/\s+/g, '').toLowerCase()
+  return /^\d+$/.test(value) ? `${value}@nordakademie.de` : value
+}
+
+/** TEST_USERS (durch Komma getrennt) plus der Betreiber */
+export function parseTestUsers(list: string | undefined, owner: string | undefined): Set<string> {
+  return new Set([...(list ?? '').split(','), owner ?? ''].map(normalizeLogin).filter(Boolean))
 }
 
 export function loadConfig(): Config {
@@ -50,6 +63,7 @@ export function loadConfig(): Config {
     adminToken: env.ADMIN_TOKEN ?? '',
     watchIntervalMin: Math.max(1, Number(env.WATCH_INTERVAL_MIN ?? 15)),
     accounts,
+    testUsers: parseTestUsers(env.TEST_USERS, env.CIS_USER),
     vapidSubject,
     trustProxy: env.TRUST_PROXY === '1',
   }

@@ -284,24 +284,15 @@ export function Onboarding() {
         {step === 'demo' && (
           <>
             <h2 class="font-display text-xl">{T.onboarding.fertig.titel}</h2>
-            {count > 0 ? (
-              <>
-                <p class="mt-2 text-sm">{T.onboarding.fertig.text(count)}</p>
-                <button type="button" class="btn btn-primary btn-lg mt-4 w-full" onClick={toStack}>
-                  {T.onboarding.fertig.knopf}
-                </button>
-                {/* Probe-Los: vor dem Livegang entfernen */}
-                <button type="button" class="btn btn-ghost btn-sm mt-2 w-full" onClick={finish}>
-                  Erst ein Probe-Los
-                </button>
-              </>
-            ) : (
-              <>
-                <p class="mt-2 text-sm">Zum Warmwerden gibt es ein Probe-Los mit erfundener Note.</p>
-                <button type="button" class="btn btn-primary btn-lg mt-4 w-full" onClick={finish}>
-                  Probe-Los rubbeln
-                </button>
-              </>
+            <p class="mt-2 text-sm">{count > 0 ? T.onboarding.fertig.text(count) : T.onboarding.fertig.leer}</p>
+            <button type="button" class="btn btn-primary btn-lg mt-4 w-full" onClick={toStack}>
+              {T.onboarding.fertig.knopf}
+            </button>
+            {/* Probe-Los: nur für Testnutzer */}
+            {getState().tester && (
+              <button type="button" class="btn btn-ghost btn-sm mt-2 w-full" onClick={finish}>
+                Erst ein Probe-Los
+              </button>
             )}
           </>
         )}

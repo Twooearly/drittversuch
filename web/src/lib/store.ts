@@ -21,9 +21,11 @@ export interface State {
   vaultRev: number
   /** Das CIS hat den gespeicherten Login abgelehnt (z.B. Passwort geändert) */
   loginFailed: boolean
+  /** Darf sich Probe-Lose geben (sagt der Server bei jedem Abgleich) */
+  tester: boolean
 }
 
-const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint', 'vault', 'vaultRev', 'loginFailed'] as const
+const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint', 'vault', 'vaultRev', 'loginFailed', 'tester'] as const
 /** Name im Gerätespeicher; bleibt trotz Umbenennung, damit vorhandene Stände erhalten bleiben */
 const storageKey = (key: string) => `naklos:${key}`
 type PersistedKey = (typeof PERSISTED)[number]
@@ -41,6 +43,7 @@ let state: State = {
   vault: null,
   vaultRev: 0,
   loginFailed: false,
+  tester: false,
 }
 
 const listeners = new Set<() => void>()
@@ -84,7 +87,7 @@ export function updateTicket(id: string, patch: Partial<Ticket>): void {
 /** Neue Lose vorn einfügen; ein Los für eine Note, die schon eins hat, kommt nicht doppelt */
 export function addTickets(tickets: Ticket[]): void {
   const have = new Set(state.tickets.filter((t) => !t.demo).map((t) => t.key))
-  const add = tickets.filter((t) => t.demo || !have.has(t.key))
+  const add = tickets.filter((t) => (t.demo ? state.tester : !have.has(t.key)))
   if (add.length) update({ tickets: [...add, ...state.tickets] })
 }
 
@@ -99,7 +102,7 @@ export async function wipe(): Promise<void> {
   } catch {
     /* nichts zu löschen */
   }
-  state = { ...state, creds: null, known: null, modules: [], tickets: [], onboarded: false, pushEndpoint: null, vault: null, vaultRev: 0, loginFailed: false }
+  state = { ...state, creds: null, known: null, modules: [], tickets: [], onboarded: false, pushEndpoint: null, vault: null, vaultRev: 0, loginFailed: false, tester: false }
   listeners.forEach((fn) => fn())
 }
 

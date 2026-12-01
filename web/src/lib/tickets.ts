@@ -189,7 +189,7 @@ const DEMO_STACK = [
   'Investition und Finanzierung', 'Wissenschaftliches Arbeiten',
 ]
 
-/** Viele Probe-Lose mit verschiedenen Modulen; jedes dritte ist nachgeholt (nur zum Testen, vor dem Livegang entfernen) */
+/** Viele Probe-Lose mit verschiedenen Modulen; jedes dritte ist nachgeholt (nur für Testnutzer) */
 export function createDemoStack(count: number): Ticket[] {
   const now = Date.now()
   return Array.from({ length: count }, (_, i) => ({

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { buildApp } from '../src/app.ts'
-import type { Config } from '../src/config.ts'
+import { type Config, parseTestUsers } from '../src/config.ts'
 import type { NakModule } from '../src/nak.ts'
 import { DELETION_DAYS, Deletions } from '../src/deletion.ts'
 import { Push, type PushPayload, type Subscription } from '../src/push.ts'
@@ -28,7 +28,7 @@ async function setup() {
   await push.init()
   const config: Config = {
     port: 0, host: '127.0.0.1', dataDir, relayDir: path.join(dataDir, 'relay'), webDir: path.join(dataDir, 'none'), nakBin: fakeNak, inviteCode: 'geheim', adminToken: 'admin',
-    watchIntervalMin: 15, accounts: [], vapidSubject: 'mailto:test@example.org', trustProxy: false,
+    watchIntervalMin: 15, accounts: [], testUsers: parseTestUsers('222', '111@nordakademie.de'), vapidSubject: 'mailto:test@example.org', trustProxy: false,
   }
   process.env.LOG_LEVEL = 'silent'
   const vaults = new Vaults(dataDir)
@@ -64,6 +64,20 @@ test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf'
   assert.equal(down.statusCode, 502)
 
   assert.deepEqual(await readdir(config.relayDir), [], 'kein Sitzungsordner bleibt liegen')
+  await app.close()
+})
+
+test('Testnutzer: nur Betreiber und TEST_USERS, und nur mit gültigem Login', async () => {
+  const { app } = await setup()
+  const login = (user: string, pass = 'p') => app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user, pass } })
+  assert.equal((await login('111@nordakademie.de')).json().tester, true)
+  assert.equal((await login('222@nordakademie.de')).json().tester, true)
+  assert.equal((await login('333@nordakademie.de')).json().tester, false)
+  const wrong = await login('111@nordakademie.de', 'falsch')
+  assert.equal(wrong.statusCode, 401)
+  assert.equal(wrong.json().tester, undefined)
+  // Ohne Einträge gibt es keine Testnutzer, auch nicht über leere Listenplätze
+  assert.equal(parseTestUsers(' , ', undefined).size, 0)
   await app.close()
 })
 

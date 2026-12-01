@@ -5,7 +5,7 @@ import path from 'node:path'
 import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
-import type { Config } from './config.ts'
+import { type Config, normalizeLogin } from './config.ts'
 import { NakError, fetchGrades } from './nak.ts'
 import type { Push } from './push.ts'
 import { Deletions } from './deletion.ts'
@@ -69,7 +69,8 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     await rm(dir, { recursive: true, force: true })
     if ('error' in result) return reply.code(result.error === 'login' ? 401 : 502).send(result)
     reply.header('cache-control', 'no-store')
-    return result
+    // Erst nach erfolgreichem CIS-Login: so kann sich niemand als Testnutzer ausgeben
+    return { ...result, tester: config.testUsers.has(normalizeLogin(user)) }
   })
 
   app.post('/api/subscribe', { preHandler: invited, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {

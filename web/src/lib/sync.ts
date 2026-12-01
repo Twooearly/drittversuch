@@ -67,7 +67,7 @@ async function run(override?: Creds): Promise<number> {
 
 async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<number> {
   const { code } = getState()
-  const { modules } = await fetchGrades(creds, code)
+  const { modules, tester = false } = await fetchGrades(creds, code)
   // Erst jetzt steht fest, dass der Login stimmt – dann gehören auch die Schlüssel dazu
   const { known, modules: oldModules, vault } = getState()
   const moduleNrs = modules.map((m) => m.module_nr).sort()
@@ -78,6 +78,9 @@ async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<numb
   update({
     creds,
     loginFailed: false,
+    tester,
+    // Wer kein Testnutzer (mehr) ist, behält auch keine Probe-Lose
+    ...(tester ? {} : { tickets: getState().tickets.filter((t) => !t.demo) }),
     modules: moduleNrs,
     known: [...(known ?? []), ...fresh.map(gradeKey)],
     ...(vault?.id !== keys.id ? { vault: keys, vaultRev: rev } : {}),

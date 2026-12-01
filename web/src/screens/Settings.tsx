@@ -32,7 +32,7 @@ function Modal({ ref, title, children, actions }: { ref: RefObject<HTMLDialogEle
 }
 
 export function Settings() {
-  const { settings, pushEndpoint, creds, vault, tickets } = useStore()
+  const { settings, pushEndpoint, creds, vault, tickets, tester } = useStore()
   const demos = tickets.filter((t) => t.demo).length
   const [kind, setKind] = useState<TicketKind | ''>('')
   const [grade, setGrade] = useState('')
@@ -148,44 +148,46 @@ export function Settings() {
         )}
       </section>
 
-      {/* Probe-Los: vor dem Livegang entfernen */}
-      <section class="panel mt-4">
-        <h2 class="font-display text-xl">Probe-Los</h2>
-        <div class="mt-3 grid grid-cols-2 gap-3">
-          <select class="select w-full" aria-label="Los-Art" value={kind} onChange={(e) => setKind(e.currentTarget.value as TicketKind | '')}>
-            <option value="">Art: Zufall</option>
-            {(Object.keys(T.los.art) as TicketKind[]).map((k) => (
-              <option key={k} value={k}>
-                {T.los.art[k]}
-              </option>
-            ))}
-          </select>
-          <select class="select w-full" aria-label="Note" value={grade} onChange={(e) => setGrade(e.currentTarget.value)}>
-            <option value="">Note: Zufall</option>
-            {SCALE.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button type="button" class="btn btn-secondary mt-3 w-full" onClick={demo}>
-          Probe-Los ziehen
-        </button>
-        <p class="mt-5 font-bold">Stapel füllen</p>
-        <div class="mt-2 grid grid-cols-3 gap-3">
-          {[3, 8, 20].map((n) => (
-            <button key={n} type="button" class="btn btn-outline" onClick={() => fill(n)}>
-              {n} Lose
-            </button>
-          ))}
-        </div>
-        {demos > 0 && (
-          <button type="button" class="btn btn-error btn-outline mt-3 w-full" onClick={() => update({ tickets: tickets.filter((t) => !t.demo) })}>
-            {demos === 1 ? 'Probe-Los entfernen' : `Alle ${demos} Probe-Lose entfernen`}
+      {/* Probe-Los: nur für Testnutzer */}
+      {tester && (
+        <section class="panel mt-4">
+          <h2 class="font-display text-xl">Probe-Los</h2>
+          <div class="mt-3 grid grid-cols-2 gap-3">
+            <select class="select w-full" aria-label="Los-Art" value={kind} onChange={(e) => setKind(e.currentTarget.value as TicketKind | '')}>
+              <option value="">Art: Zufall</option>
+              {(Object.keys(T.los.art) as TicketKind[]).map((k) => (
+                <option key={k} value={k}>
+                  {T.los.art[k]}
+                </option>
+              ))}
+            </select>
+            <select class="select w-full" aria-label="Note" value={grade} onChange={(e) => setGrade(e.currentTarget.value)}>
+              <option value="">Note: Zufall</option>
+              {SCALE.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="button" class="btn btn-secondary mt-3 w-full" onClick={demo}>
+            Probe-Los ziehen
           </button>
-        )}
-      </section>
+          <p class="mt-5 font-bold">Stapel füllen</p>
+          <div class="mt-2 grid grid-cols-3 gap-3">
+            {[3, 8, 20].map((n) => (
+              <button key={n} type="button" class="btn btn-outline" onClick={() => fill(n)}>
+                {n} Lose
+              </button>
+            ))}
+          </div>
+          {demos > 0 && (
+            <button type="button" class="btn btn-error btn-outline mt-3 w-full" onClick={() => update({ tickets: tickets.filter((t) => !t.demo) })}>
+              {demos === 1 ? 'Probe-Los entfernen' : `Alle ${demos} Probe-Lose entfernen`}
+            </button>
+          )}
+        </section>
+      )}
 
       <section class="panel mt-4">
         <h2 class="font-display text-xl">{T.einstellungen.daten.titel}</h2>
