@@ -21,28 +21,33 @@ function alreadyWon(t: Ticket): boolean {
 }
 
 /**
- * Das Los liegt quer und verkleinert in der Packung, Kopf voran an der Öffnung. Die Packung wird nach links abgezogen
- * (CSS, body-pull), dabei rückt es in die Bildmitte; erst wenn es ganz frei ist, dreht es sich auf und wird groß.
+ * Das Los liegt quer und verkleinert in der Packung, Kopf voran an der Öffnung. Während die Packung nach links
+ * abgezogen wird (CSS, body-pull), dreht es sich auf und wird groß. Alles in einem Bogen ohne Zwischenhalt: Die Bahn
+ * startet zuerst, Drehen und Wachsen setzen versetzt und weich ein, alle enden gemeinsam.
  */
-const EMERGE_MS = 1450
+const EMERGE_MS = 900
+const FRAMES = 36
+
+/** Weicher Verlauf 0→1 zwischen `from` und 1, sanft anlaufend und lang auslaufend */
+function ease(t: number, from: number): number {
+  const x = Math.max(0, (t - from) / (1 - from))
+  return x < 0.35 ? 0.35 * Math.pow(x / 0.35, 2.6) : 1 - 0.65 * Math.pow((1 - x) / 0.65, 2.6)
+}
 
 function emerge(el: HTMLElement, pack: DOMRect): Animation {
   const t = el.getBoundingClientRect()
   const scale = Math.min((pack.height * 0.8) / t.width, (pack.width * (SEAM - 0.06)) / t.height)
-  const at = (cx: number, cy: number, rotate: number, s: number) => ({
-    transform: `translate(${cx - t.left - t.width / 2}px, ${cy - t.top - t.height / 2}px) rotate(${rotate}deg) scale(${s})`,
-  })
-  const cy = pack.top + pack.height / 2
-  const start = at(pack.left + pack.width * SEAM - (t.height * scale) / 2, cy, 90, scale)
-  return el.animate(
-    [
-      { ...start, offset: 0 },
-      { ...start, offset: 0.12, easing: 'cubic-bezier(.4,0,.3,1)' },
-      { ...at(innerWidth / 2, cy, 90, scale), offset: 0.56, easing: 'cubic-bezier(.35,0,.2,1)' },
-      { transform: 'none', offset: 1 },
-    ],
-    { duration: EMERGE_MS, fill: 'backwards' },
-  )
+  const dx = pack.left + pack.width * SEAM - (t.height * scale) / 2 - t.left - t.width / 2
+  const dy = pack.top + pack.height / 2 - t.top - t.height / 2
+  const frames: Keyframe[] = []
+  for (let i = 0; i <= FRAMES; i++) {
+    const p = i / FRAMES
+    const move = 1 - ease(p, 0.1)
+    const turn = 1 - ease(p, 0.16)
+    const grow = ease(p, 0.16)
+    frames.push({ transform: `translate(${dx * move}px, ${dy * move}px) rotate(${90 * turn}deg) scale(${scale + (1 - scale) * grow})` })
+  }
+  return el.animate(frames, { duration: EMERGE_MS, fill: 'backwards' })
 }
 
 export function TicketScreen({ id }: { id: string }) {
