@@ -28,10 +28,6 @@ function slot(d: number) {
 let lastId = ''
 let lastIndex = 0
 
-function when(ts?: number): string {
-  return ts ? new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
-}
-
 function badgeOf(t: Ticket): string {
   if (t.revealed.some(Boolean) || t.pullsDone > 0) return 'ANGERUBBELT'
   return t.backfill ? 'NACHGEHOLT' : 'NEU'
@@ -65,6 +61,8 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
       // Am Scheitel ist es über dem Stapel ganz frei, dort wechselt es von vorn nach hinten
       el.style.transform = `translateY(${y}px) translateY(${-arc * 94}%) rotate(${tilt}deg) scale(${lerp(a.scale, b.scale, u) - arc * 0.2})`
       el.style.zIndex = String(u ? (u < 0.5 ? 1001 : 0) : 1000 - Math.round(rel * 10))
+      // Deckungsgleich unter dem letzten sichtbaren: gar nicht erst zeichnen
+      el.style.visibility = !u && rel >= BEHIND + 1 ? 'hidden' : ''
       const shade = lerp(a.shade, b.shade, u)
       el.style.filter = shade < 0.998 ? `brightness(${shade})` : ''
     })
@@ -166,12 +164,9 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
     settle(Math.round(s.current.pos) + d)
   }
 
-  const wrapped = isWrapped(top)
   // Nur was man sehen kann: die vorderen und die zwei, die gerade nach hinten wandern
   const n = tickets.length
   const visible = [...new Set([-2, -1, 0, 1, 2, 3, 4].map((d) => mod(current + d, n)))].sort((a, b) => a - b)
-  const sub = top.backfill && top.gradedAt ? `eingetragen am ${when(top.gradedAt)}` : top.demo ? 'Probe-Los' : ''
-
   return (
     <div onKeyDown={key}>
       <div
@@ -224,12 +219,10 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
         })}
       </div>
       {last > 0 && (
-        <p class="deck-count" aria-live="polite">
+        <p class="sr-only" aria-live="polite">
           {current + 1} von {n}
         </p>
       )}
-      <p class="pack-cta">{wrapped ? 'Antippen und aufreißen ›' : 'Antippen und weiterrubbeln ›'}</p>
-      <p class="pack-sub">{sub}&nbsp;</p>
     </div>
   )
 }

@@ -690,7 +690,9 @@ select {
 .deck-card.is-front .deck-link:active {
   animation-play-state: paused;
 }
+/* Nur eine harte Kante: weiche Schatten würden sich im Stapel zu einem dunklen Fleck aufaddieren */
 .deck .ticket-mini {
+  box-shadow: 0 4px 0 #2a1a0a;
   height: 100%;
   animation: none;
 }
@@ -702,33 +704,6 @@ select {
   line-height: 1.2;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-}
-.deck-count {
-  margin-top: 1.2rem;
-  text-align: center;
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-.deck-count + .pack-cta {
-  margin-top: 0.2rem;
-}
-.pack-cta {
-  margin-top: 0.3rem;
-}
-.pack-cta {
-  margin-top: 1.4rem;
-  text-align: center;
-  color: #fff;
-  font-weight: 800;
-  text-shadow: 0 2px 0 rgba(42, 26, 10, 0.5);
-}
-.pack-sub {
-  margin-top: 0.2rem;
-  text-align: center;
-  color: #fff;
-  font-size: 0.75rem;
-  opacity: 0.8;
 }
 /* Große Ansicht zum Aufreißen */
 .unwrap {
