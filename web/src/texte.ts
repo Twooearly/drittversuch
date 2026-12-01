@@ -45,15 +45,15 @@ export const T = {
 
   /** Startseite: das CIS lehnt das gespeicherte Passwort ab */
   neuAnmelden: {
-    titel: 'Das CIS hat dein Passwort abgelehnt.',
-    text: 'Hast du es geändert? Gib das neue ein – deine Lose und deine Sammlung bleiben erhalten.',
+    titel: 'Passwort vom CIS abgelehnt',
+    text: 'Falls du dein Passwort geändert hast, musst du dich neu anmelden. Drittversuch speichert dein Passwort nicht.',
     feld: (login: string) => `Neues Passwort für ${login}`,
     knopf: 'Neu anmelden',
   },
 
   /** Startseite: Hinweis auf Benachrichtigungen */
   pushHinweis: {
-    unsicher: 'Benachrichtigungen brauchen eine sichere Verbindung (https). Über diese Adresse geht nur das Rubbeln.',
+    unsicher: 'Benachrichtigungen brauchen eine sichere Verbindung (https)',
     iphone: 'Für Benachrichtigungen: Teilen-Menü → „Zum Home-Bildschirm“, dann Drittversuch von dort öffnen.',
     nichtMoeglich: 'Dieser Browser kann keine Benachrichtigungen. Schau einfach ab und zu rein.',
     angebot: 'Lass dich benachrichtigen, sobald ein neues Los da ist.',
@@ -63,14 +63,14 @@ export const T = {
   /** Stapel auf der Startseite */
   stapel: {
     // Schildchen an der Ecke
-    angerubbelt: 'ANGERUBBELT',
-    nachgeholt: 'NACHGEHOLT',
+    angerubbelt: 'ANGEFANGEN',
+    nachgeholt: 'ALTE NOTE',
     neu: 'NEU',
-    jetztRubbeln: 'Jetzt rubbeln ›',
+    jetztRubbeln: 'Jetzt rubbeln >',
     /** Screenreader */
     oeffnen: (modul: string) => `Packung öffnen: ${modul}`,
     /** Screenreader */
-    weiter: (modul: string) => `Weiterrubbeln: ${modul}`,
+    weiter: (modul: string) => `Weitermachen: ${modul}`,
     /** Screenreader */
     position: (i: number, n: number) => `${i} von ${n}`,
   },
@@ -96,7 +96,7 @@ export const T = {
     },
     unterzeile: 'Drittversuch · Die Notenlotterie',
     modul: (nr: string) => `Modul ${nr}`,
-    kleingedrucktes: 'Gewinnchance 1:1. Rechtsweg ausgeschlossen. Teilnahme ab 0 Credits. Kein Umtausch gegen bessere Noten.',
+    kleingedrucktes: 'Rechtsweg ausgeschlossen. Hilfe unter fckhsba.de',
   },
 
   /** 3 Gewinnt */
@@ -129,10 +129,10 @@ export const T = {
     titel: {
       jackpot: 'HAUPTGEWINN!',
       win: 'GEWONNEN!',
-      small: 'KLEINGEWINN',
+      small: 'BESTANDEN!',
       niete: 'NIETE',
     },
-    jackpot: 'Besser wird’s nicht. Rahmen kaufen.',
+    jackpot: 'Besser wird’s nicht.',
     win: 'Kann sich sehen lassen.',
     small: 'Bestanden ist bestanden.',
     nieteErster: 'Nächstes Los im 2. Versuch.',
@@ -190,7 +190,7 @@ export const T = {
     login: {
       /** Auch Screenreader am Eingabefeld */
       titel: 'CIS-Login',
-      text: 'Dein Login bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch. Deine Lose speichert er nur verschlüsselt, damit du sie auf jedem Gerät hast.',
+      text: 'Dein Login bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch. Deine Lose werden nur verschlüsselt gespeichert, damit du sie auf jedem Gerät hast.',
       passwort: 'Passwort',
       knopf: 'Anmelden',
       laedt: 'Das CIS braucht ein paar Sekunden …',
