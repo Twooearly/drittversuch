@@ -28,7 +28,7 @@ async function setup() {
   await push.init()
   const config: Config = {
     port: 0, host: '127.0.0.1', dataDir, relayDir: path.join(dataDir, 'relay'), webDir: path.join(dataDir, 'none'), nakBin: fakeNak, inviteCode: 'geheim', adminToken: 'admin',
-    watchIntervalMin: 15, accounts: [], testUsers: parseTestUsers('222', '111@nordakademie.de'), vapidSubject: 'mailto:test@example.org', trustProxy: false,
+    watchIntervalMin: 15, accounts: [], testUsers: parseTestUsers('222', '111@nordakademie.de'), vapidSubject: 'mailto:test@example.org', trustProxy: 1,
   }
   process.env.LOG_LEVEL = 'silent'
   const vaults = new Vaults(dataDir)
@@ -42,15 +42,15 @@ async function setup() {
   return { app, push, sent, dataDir, config, deletions, notified }
 }
 
-const sub = (name: string) => ({ endpoint: `https://push.example/${name}`, keys: { p256dh: 'p', auth: 'a' } })
+const sub = (name: string) => ({ endpoint: `https://fcm.googleapis.com/${name}`, keys: { p256dh: 'p', auth: 'a' } })
 
 test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf', async () => {
   const { app, config } = await setup()
 
-  const denied = await app.inject({ method: 'POST', url: '/api/grades', payload: { user: 'u', pass: 'p' } })
+  const denied = await app.inject({ method: 'POST', url: '/api/grades', payload: { user: '333', pass: 'p' } })
   assert.equal(denied.statusCode, 403)
 
-  const ok = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: 'u', pass: 'p' } })
+  const ok = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: '333', pass: 'p' } })
   assert.equal(ok.statusCode, 200)
   const { modules } = ok.json() as { modules: NakModule[] }
   assert.equal(modules.length, 4)
@@ -58,9 +58,9 @@ test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf'
   for (const m of modules) assert.ok(Object.keys(m).every((k) => allowed.includes(k)))
   assert.ok(!ok.body.includes('Erika'), 'der Name aus der Übersicht verlässt den Server nicht')
 
-  const wrong = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: 'u', pass: 'falsch' } })
+  const wrong = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: '333', pass: 'falsch' } })
   assert.equal(wrong.statusCode, 401)
-  const down = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: 'u', pass: 'kaputt' } })
+  const down = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: '333', pass: 'kaputt' } })
   assert.equal(down.statusCode, 502)
 
   assert.deepEqual(await readdir(config.relayDir), [], 'kein Sitzungsordner bleibt liegen')
@@ -92,7 +92,7 @@ test('Push: nur Geräte mit dem Modul, abgelaufene Adressen fliegen raus', async
 
   const n = await push.notify({ type: 'new-ticket', module_nr: 'I151', title: 'Rechnernetze' })
   assert.equal(n, 1)
-  assert.equal(sent[0].sub.endpoint, 'https://push.example/a')
+  assert.equal(sent[0].sub.endpoint, 'https://fcm.googleapis.com/a')
   assert.deepEqual(sent[0].payload, { type: 'new-ticket', module_nr: 'I151', title: 'Rechnernetze' })
   assert.equal(push.count, 2)
 
@@ -106,8 +106,8 @@ test('Push: nur Geräte mit dem Modul, abgelaufene Adressen fliegen raus', async
   sent.length = 0
   const self = await app.inject({ method: 'POST', url: '/api/push/test', headers, payload: { endpoint: sub('a').endpoint } })
   assert.equal(self.statusCode, 204)
-  assert.deepEqual(sent.map((s) => [s.sub.endpoint, s.payload]), [['https://push.example/a', { type: 'test' }]])
-  const unknown = await app.inject({ method: 'POST', url: '/api/push/test', headers, payload: { endpoint: 'https://push.example/x' } })
+  assert.deepEqual(sent.map((s) => [s.sub.endpoint, s.payload]), [['https://fcm.googleapis.com/a', { type: 'test' }]])
+  const unknown = await app.inject({ method: 'POST', url: '/api/push/test', headers, payload: { endpoint: 'https://fcm.googleapis.com/x' } })
   assert.equal(unknown.statusCode, 404)
   const noCode = await app.inject({ method: 'POST', url: '/api/push/test', payload: { endpoint: sub('a').endpoint } })
   assert.equal(noCode.statusCode, 403)

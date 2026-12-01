@@ -20,8 +20,9 @@ FROM node:24-alpine
 RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 ENV NODE_ENV=production TZ=Europe/Berlin HOST=0.0.0.0 PORT=8787 DATA_DIR=/data NAK_BIN=/usr/local/bin/nak WEB_DIR=/app/web/dist
-# Das nak-Binary (statisch gebaut) liest das CIS aus
-COPY --from=ghcr.io/raindancer118/nak-api:latest /usr/local/bin/nak /usr/local/bin/nak
+# Das nak-Binary (statisch gebaut) liest das CIS aus und sieht jedes Passwort: fest auf einen Stand gepinnt (0.26.1).
+# Aktualisieren: Änderungen im Repo ansehen, dann Digest ersetzen (docker buildx imagetools inspect ghcr.io/raindancer118/nak-api:VERSION)
+COPY --from=ghcr.io/raindancer118/nak-api@sha256:067d8e6de847bd2108825a9f13cb773126efecda99bea13131a532a351d6d723 /usr/local/bin/nak /usr/local/bin/nak
 COPY package.json ./
 COPY server/package.json server/
 COPY --from=deps /app/node_modules node_modules

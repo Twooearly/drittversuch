@@ -5,12 +5,22 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      TRUST_PROXY: "1"
+      # Zahl der Reverse Proxys vor der App (mit Cloudflare o. Ä. davor: 2)
+      TRUST_PROXY: "${TRUST_PROXY:-1}"
     ports:
       # Nur lokal erreichbar – davor gehört ein Reverse Proxy mit HTTPS
       - "127.0.0.1:8787:8787"
     volumes:
       - naklos-data:/data
+    # Container abgeschottet: nur /data und /tmp beschreibbar, /tmp (CIS-Sitzungen) nur im Arbeitsspeicher
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 200
 
 volumes:
   # Name aus der Zeit vor der Umbenennung; ein neuer Name wäre ein leeres Volume

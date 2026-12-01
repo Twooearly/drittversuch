@@ -5,23 +5,30 @@ import { flushPush, schedulePush, sync } from './lib/sync'
 import { unlockAudio } from './scratch/audio'
 import './style.css'
 
-// Einladungslink: …/?code=XYZ
-const invite = new URLSearchParams(location.search).get('code')
+// Einladungslink: …/#code=XYZ. Der Teil nach # verlässt das Gerät nicht und steht so in keinem Server-Log. ?code= gilt für alte Links weiter.
+const hashCode = () => (location.hash.startsWith('#code=') ? new URLSearchParams(location.hash.slice(1)).get('code') : null)
+const inviteHash = hashCode()
+const invite = inviteHash ?? new URLSearchParams(location.search).get('code')
 
 addEventListener('pointerdown', unlockAudio, { passive: true })
 
 const quietSync = () => {
-  if (getState().onboarded && document.visibilityState === 'visible') sync().catch(() => {})
+  // Mit abgelehntem Login nicht weiter probieren: jeder Versuch zählt als Fehlversuch und würde das Konto sperren
+  if (getState().onboarded && !getState().loginFailed && document.visibilityState === 'visible') sync().catch(() => {})
 }
 
 void loadState().then(() => {
   if (invite && !getState().code) update({ code: invite })
-  if (invite) history.replaceState(null, '', location.pathname + location.hash)
+  if (invite) history.replaceState(null, '', location.pathname + (inviteHash ? '' : location.hash))
   render(<App />, document.getElementById('app')!)
   quietSync()
 })
 
 document.addEventListener('visibilitychange', quietSync)
+// Einladungslink bei schon offener App: der Browser lädt dann nicht neu
+addEventListener('hashchange', () => {
+  if (hashCode()) location.reload()
+})
 
 // Rubbel-Fortschritt zu den anderen Geräten: kurz nach jeder Änderung, sofort beim Verlassen der App
 let lastTickets = getState().tickets

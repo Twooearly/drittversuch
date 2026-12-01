@@ -3,6 +3,9 @@ import { readJson, writeJson } from './store.ts'
 import type { Vaults } from './vault.ts'
 
 export const DELETION_DAYS = 30
+/** Obergrenzen, damit die Datei nicht beliebig wächst */
+const MAX_PENDING = 2000
+const MAX_TOMBSTONES = 5000
 const DAY = 24 * 60 * 60 * 1000
 
 /**
@@ -61,8 +64,10 @@ export class Deletions {
     return writeJson(this.file, this.state)
   }
 
-  request(vaultId: string, now = Date.now()): Promise<DeletionRequest> {
+  /** null = zu viele offene Anträge */
+  request(vaultId: string, now = Date.now()): Promise<DeletionRequest | null> {
     return this.serial(async () => {
+      if (!this.isPending(vaultId) && this.state.pending.length >= MAX_PENDING) return null
       const request: DeletionRequest = {
         vaultId,
         requestedAt: new Date(now).toISOString(),
@@ -102,6 +107,7 @@ export class Deletions {
         await this.vaults.remove(r.vaultId)
         if (!this.state.tombstones.includes(r.vaultId)) this.state.tombstones.push(r.vaultId)
       }
+      this.state.tombstones = this.state.tombstones.slice(-MAX_TOMBSTONES)
       this.state.pending = this.state.pending.filter((r) => !due.includes(r))
       await this.save()
       return due.length

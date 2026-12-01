@@ -36,6 +36,15 @@ export class Watcher {
     this.file = path.join(deps.dataDir, 'seen.json')
   }
 
+  /** Ein Fehler (z.B. kaputte seen.json) darf weder den Server beenden noch den Takt anhalten */
+  private async safeTick(): Promise<void> {
+    try {
+      await this.tick()
+    } catch (e) {
+      this.deps.log(`Watcher: Durchlauf fehlgeschlagen (${(e as NodeJS.ErrnoException).code ?? (e as Error).name})`)
+    }
+  }
+
   start(intervalMin: number): void {
     if (!this.deps.accounts.length) {
       this.deps.log('Watcher aus: CIS_USER/CIS_PASS nicht gesetzt.')
@@ -44,9 +53,9 @@ export class Watcher {
     const loop = () => {
       // etwas Streuung, damit das CIS keinen festen Takt sieht
       const wait = intervalMin * 60_000 * (0.9 + Math.random() * 0.2)
-      this.timer = setTimeout(() => void this.tick().finally(loop), wait)
+      this.timer = setTimeout(() => void this.safeTick().finally(loop), wait)
     }
-    void this.tick().finally(loop)
+    void this.safeTick().finally(loop)
   }
 
   stop(): void {

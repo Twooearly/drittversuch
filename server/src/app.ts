@@ -4,11 +4,12 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import path from 'node:path'
 import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
-import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
-import { type Config, normalizeLogin } from './config.ts'
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
+import { type Config, isValidLogin, normalizeLogin } from './config.ts'
 import { NakError, fetchGrades } from './nak.ts'
 import type { Push } from './push.ts'
 import { Deletions } from './deletion.ts'
+import { SECURITY_HEADERS, Throttle, ipKey, isPushEndpoint, maskIds, maskUrl, trustHops } from './security.ts'
 import { MAX_DATA, VAULT_ID, Vaults } from './vault.ts'
 
 function same(a: string, b: string): boolean {
@@ -30,23 +31,47 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
   if (!deps.deletions) await deletions.init()
 
   const app = Fastify({
-    trustProxy: config.trustProxy,
+    trustProxy: trustHops(config.trustProxy),
     bodyLimit: 64 * 1024,
     // Protokolliert werden nur Methode, Pfad und Status – nie Inhalte oder Header
     logger: {
       level: process.env.LOG_LEVEL ?? 'info',
       serializers: {
-        req: (req) => ({ method: req.method, url: req.url.split('?')[0] }),
+        req: (req) => ({ method: req.method, url: maskUrl(req.url) }),
         res: (res) => ({ status: res.statusCode }),
       },
     },
   })
 
-  await app.register(rateLimit, { global: false })
+  app.addHook('onRequest', async (_req, reply) => {
+    reply.headers(SECURITY_HEADERS)
+  })
+
+  await app.register(rateLimit, { global: true, max: 600, timeWindow: '1 minute' })
+
+  // Nach außen nur eine Kennung: Fehlertexte können Dateipfade oder Teile der Anfrage enthalten
+  app.setErrorHandler((err: FastifyError, req, reply) => {
+    const status = err.statusCode && err.statusCode >= 400 && err.statusCode < 500 ? err.statusCode : 500
+    if (status === 500) req.log.error({ code: err.code, reason: maskIds(String(err.message)) }, 'Interner Fehler')
+    return reply.code(status).send({ error: status === 429 ? 'rate' : status === 500 ? 'server' : 'input' })
+  })
+  // Der eingebaute Handler protokolliert die volle Adresse
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'not-found' }))
+
+  // Falsche Codes zählen über alle Routen zusammen; danach ist die Adresse auch mit richtigem Code gesperrt, sonst ließe sich weiterraten
+  const wrongCodes = new Throttle(30, 15 * 60_000)
+  // Fehlgeschlagene CIS-Logins je Konto, egal von welcher Adresse
+  const failedLogins = new Throttle(5, 15 * 60_000)
+  const newVaults = new Throttle(60, 60 * 60_000)
 
   const invited = async (req: FastifyRequest, reply: FastifyReply) => {
+    const ip = ipKey(req.ip)
+    if (wrongCodes.blocked(ip)) return reply.code(429).send({ error: 'rate' })
     const code = req.headers['x-drittversuch-code']
-    if (typeof code !== 'string' || !same(code, config.inviteCode)) return reply.code(403).send({ error: 'code' })
+    if (typeof code !== 'string' || !same(code, config.inviteCode)) {
+      wrongCodes.take(ip)
+      return reply.code(403).send({ error: 'code' })
+    }
   }
 
   app.get('/api/config', async () => ({ vapidPublicKey: push.publicKey }))
@@ -56,21 +81,24 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
   // Relay: Login rein, Noten raus. Der Sitzungsordner lebt nur für diesen einen Abruf.
   app.post('/api/grades', { preHandler: invited, config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (req, reply) => {
     const body = (req.body ?? {}) as Record<string, unknown>
-    const user = text(body.user, 100)
+    const user = normalizeLogin(text(body.user, 100) ?? '')
     const pass = text(body.pass, 300)
-    if (!user || !pass) return reply.code(400).send({ error: 'input' })
+    if (!isValidLogin(user) || !pass) return reply.code(400).send({ error: 'input' })
+    // Vorab zählen, damit auch gleichzeitige Versuche erfasst sind; zurück gibt es ihn bei allem außer einem abgelehnten Login
+    if (!failedLogins.take(user)) return reply.code(429).send({ error: 'rate' })
     await mkdir(config.relayDir, { recursive: true, mode: 0o700 })
     const dir = await mkdtemp(path.join(config.relayDir, 's-'))
     // Erst aufräumen, dann antworten: reply.send() im catch würde sonst vor dem Löschen rausgehen
     const result = await fetchGrades(config.nakBin, { user, pass }, dir).then(
       (modules) => ({ modules }),
-      (e: unknown) => ({ error: e instanceof NakError && e.kind === 'login' ? ('login' as const) : ('cis' as const) }),
+      (e: unknown) => ({ error: e instanceof NakError && e.kind === 'login' ? ('login' as const) : e instanceof NakError && e.kind === 'busy' ? ('busy' as const) : ('cis' as const) }),
     )
+    if (!('error' in result) || result.error !== 'login') failedLogins.refund(user)
     await rm(dir, { recursive: true, force: true })
-    if ('error' in result) return reply.code(result.error === 'login' ? 401 : 502).send(result)
+    if ('error' in result) return reply.code({ login: 401, busy: 503, cis: 502 }[result.error]).send(result)
     reply.header('cache-control', 'no-store')
     // Erst nach erfolgreichem CIS-Login: so kann sich niemand als Testnutzer ausgeben
-    return { ...result, tester: config.testUsers.has(normalizeLogin(user)) }
+    return { ...result, tester: config.testUsers.has(user) }
   })
 
   app.post('/api/subscribe', { preHandler: invited, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -78,13 +106,13 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     const endpoint = text(body.subscription?.endpoint, 2000)
     const p256dh = text(body.subscription?.keys?.p256dh, 200)
     const auth = text(body.subscription?.keys?.auth, 200)
-    if (!endpoint || !p256dh || !auth || !/^https:\/\//.test(endpoint)) return reply.code(400).send({ error: 'input' })
+    if (!endpoint || !p256dh || !auth || !isPushEndpoint(endpoint)) return reply.code(400).send({ error: 'input' })
     const modules = Array.isArray(body.modules) ? body.modules.filter((m): m is string => typeof m === 'string' && m.length <= 40).slice(0, 300) : []
-    await push.add({ endpoint, keys: { p256dh, auth } }, modules)
+    if (!(await push.add({ endpoint, keys: { p256dh, auth } }, modules))) return reply.code(503).send({ error: 'full' })
     return reply.code(204).send()
   })
 
-  app.delete('/api/subscribe', { preHandler: invited }, async (req, reply) => {
+  app.delete('/api/subscribe', { preHandler: invited, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const endpoint = text((req.body as { endpoint?: unknown } | undefined)?.endpoint, 2000)
     if (endpoint) await push.remove(endpoint)
     return reply.code(204).send()
@@ -135,8 +163,10 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
       }
       // Abgemeldete Geräte dürfen bis zur Löschung nichts mehr schreiben
       if (deletions.isPending(id)) return reply.code(410).send({ error: 'pending' })
+      if (rev === 0 && !(await vaults.has(id)) && !newVaults.take(ipKey(req.ip))) return reply.code(429).send({ error: 'rate' })
       const result = await vaults.put(id, data, rev)
       if (result.ok) return { rev: result.rev }
+      if ('full' in result) return reply.code(503).send({ error: 'full' })
       return reply.code(409).send(result.current ? { rev: result.current.rev, data: result.current.data } : { rev: 0 })
     },
   )
@@ -153,6 +183,7 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     const body = (req.body ?? {}) as { vaultId?: unknown }
     if (typeof body.vaultId !== 'string' || !VAULT_ID.test(body.vaultId)) return reply.code(400).send({ error: 'input' })
     const request = await deletions.request(body.vaultId)
+    if (!request) return reply.code(503).send({ error: 'full' })
     return { dueAt: request.dueAt }
   })
 
@@ -166,7 +197,7 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
   })
 
   // Zum Ausprobieren: Benachrichtigung an alle Geräte (nur mit ADMIN_TOKEN)
-  app.post('/api/admin/test-push', async (req, reply) => {
+  app.post('/api/admin/test-push', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req, reply) => {
     const token = String(req.headers.authorization ?? '').replace(/^Bearer /, '')
     if (!config.adminToken || !same(token, config.adminToken)) return reply.code(403).send({ error: 'admin' })
     const body = (req.body ?? {}) as { module_nr?: unknown; title?: unknown }

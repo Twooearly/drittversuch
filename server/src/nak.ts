@@ -11,7 +11,7 @@ export interface NakModule {
   entry_date?: string
 }
 
-export type NakErrorKind = 'login' | 'unavailable'
+export type NakErrorKind = 'login' | 'unavailable' | 'busy'
 
 export class NakError extends Error {
   kind: NakErrorKind
@@ -21,28 +21,46 @@ export class NakError extends Error {
   }
 }
 
-const MAX_PARALLEL = 3
 const TIMEOUT_MS = 45_000
-let active = 0
-const queue: (() => void)[] = []
 
-async function slot<T>(fn: () => Promise<T>): Promise<T> {
-  if (active >= MAX_PARALLEL) await new Promise<void>((resolve) => queue.push(resolve))
-  active++
-  try {
-    return await fn()
-  } finally {
-    active--
-    queue.shift()?.()
+/** Begrenzt gleichzeitige Abrufe und die Warteschlange davor */
+export class Lane {
+  private active = 0
+  private waiting: (() => void)[] = []
+  private parallel: number
+  private maxWaiting: number
+
+  constructor(parallel: number, maxWaiting: number) {
+    this.parallel = parallel
+    this.maxWaiting = maxWaiting
+  }
+
+  async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active >= this.parallel) {
+      if (this.waiting.length >= this.maxWaiting) throw new NakError('busy', 'Zu viele Abrufe gleichzeitig')
+      // Wer geweckt wird, übernimmt den Platz des Vorgängers
+      await new Promise<void>((resolve) => this.waiting.push(resolve))
+    } else this.active++
+    try {
+      return await fn()
+    } finally {
+      const next = this.waiting.shift()
+      if (next) next()
+      else this.active--
+    }
   }
 }
+
+/** Der Watcher hat einen eigenen Platz, damit ihn viele Abrufe der App nicht aufhalten */
+export const relayLane = new Lane(3, 30)
+export const watcherLane = new Lane(1, 5)
 
 /**
  * Ruft die Leistungsübersicht über das nak-Binary ab. Der Prozess bekommt nur das Nötigste
  * an Umgebung; NAK_READONLY sperrt jede Schreibaktion im CIS.
  */
-export function fetchGrades(nakBin: string, creds: { user: string; pass: string }, dataDir: string): Promise<NakModule[]> {
-  return slot(
+export function fetchGrades(nakBin: string, creds: { user: string; pass: string }, dataDir: string, lane: Lane = relayLane): Promise<NakModule[]> {
+  return lane.run(
     () =>
       new Promise<NakModule[]>((resolve, reject) => {
         execFile(

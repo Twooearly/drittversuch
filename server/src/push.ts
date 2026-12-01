@@ -1,5 +1,6 @@
 import path from 'node:path'
 import * as webpush from 'web-push'
+import { isPushEndpoint } from './security.ts'
 import { readJson, writeJson } from './store.ts'
 
 export interface Subscription {
@@ -21,6 +22,11 @@ export interface TestPayload {
   type: 'test'
 }
 
+/** Mehr Geräte nimmt der Server nicht an */
+export const MAX_SUBSCRIPTIONS = 500
+/** Ein Push-Dienst, der nicht antwortet, darf niemanden aufhalten */
+const SEND_TIMEOUT_MS = 10_000
+
 type Sender = (sub: Subscription, payload: string) => Promise<unknown>
 
 export class Push {
@@ -30,12 +36,14 @@ export class Push {
   private keyFile: string
   private send: Sender
   private subject: string
+  private timeoutMs: number
 
-  constructor(dataDir: string, subject: string, send?: Sender) {
+  constructor(dataDir: string, subject: string, send?: Sender, timeoutMs = SEND_TIMEOUT_MS) {
+    this.timeoutMs = timeoutMs
     this.subject = subject
     this.file = path.join(dataDir, 'subscriptions.json')
     this.keyFile = path.join(dataDir, 'vapid.json')
-    this.send = send ?? ((sub, payload) => webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 60 * 60 * 24 }))
+    this.send = send ?? ((sub, payload) => webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, payload, { TTL: 60 * 60 * 24, timeout: SEND_TIMEOUT_MS }))
   }
 
   async init(): Promise<void> {
@@ -46,18 +54,34 @@ export class Push {
     }
     this.publicKey = keys.publicKey
     webpush.setVapidDetails(this.subject, keys.publicKey, keys.privateKey)
-    this.subs = await readJson<Subscription[]>(this.file, [])
+    // Auch früher gespeicherte Adressen müssen zu einem Push-Dienst gehören
+    this.subs = (await readJson<Subscription[]>(this.file, [])).filter((s) => isPushEndpoint(s.endpoint))
   }
 
   get count(): number {
     return this.subs.length
   }
 
-  async add(sub: { endpoint: string; keys: { p256dh: string; auth: string } }, modules: string[]): Promise<void> {
+  async add(sub: { endpoint: string; keys: { p256dh: string; auth: string } }, modules: string[]): Promise<boolean> {
     const existing = this.subs.find((s) => s.endpoint === sub.endpoint)
+    if (!existing && this.subs.length >= MAX_SUBSCRIPTIONS) return false
     const entry: Subscription = { endpoint: sub.endpoint, keys: sub.keys, modules, createdAt: existing?.createdAt ?? new Date().toISOString() }
     this.subs = [...this.subs.filter((s) => s.endpoint !== sub.endpoint), entry]
     await writeJson(this.file, this.subs)
+    return true
+  }
+
+  /** Zustellen mit fester Obergrenze: das Socket-Timeout allein greift nur bei Stille */
+  private async deliver(sub: Subscription, body: string): Promise<void> {
+    let timer: NodeJS.Timeout | undefined
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Push-Dienst antwortet nicht')), this.timeoutMs)
+    })
+    try {
+      await Promise.race([this.send(sub, body), limit])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   async remove(endpoint: string): Promise<void> {
@@ -71,7 +95,7 @@ export class Push {
     const sub = this.subs.find((s) => s.endpoint === endpoint)
     if (!sub) return 'unknown'
     try {
-      await this.send(sub, JSON.stringify({ type: 'test' } satisfies TestPayload))
+      await this.deliver(sub, JSON.stringify({ type: 'test' } satisfies TestPayload))
       return 'sent'
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode
@@ -91,7 +115,7 @@ export class Push {
     await Promise.all(
       targets.map(async (sub) => {
         try {
-          await this.send(sub, body)
+          await this.deliver(sub, body)
           sent++
         } catch (e) {
           const status = (e as { statusCode?: number }).statusCode

@@ -28,13 +28,19 @@ export interface Config {
   /** Logins, die sich Probe-Lose geben dürfen (normalisiert). Der Betreiber gehört immer dazu. */
   testUsers: Set<string>
   vapidSubject: string
-  trustProxy: boolean
+  /** Zahl der Reverse Proxys davor: so viele Einträge von rechts in X-Forwarded-For gelten. 0 = keiner */
+  trustProxy: number
 }
 
 /** Wie in der App: klein, ohne Leerzeichen, die Nummer allein bekommt die Hochschul-Domain */
 export function normalizeLogin(input: string): string {
   const value = input.replace(/\s+/g, '').toLowerCase()
   return /^\d+$/.test(value) ? `${value}@nordakademie.de` : value
+}
+
+/** Erwartet einen normalisierten Login */
+export function isValidLogin(login: string): boolean {
+  return /^\d{1,12}@nordakademie\.de$/.test(login)
 }
 
 /** TEST_USERS (durch Komma getrennt) plus der Betreiber */
@@ -65,6 +71,6 @@ export function loadConfig(): Config {
     accounts,
     testUsers: parseTestUsers(env.TEST_USERS, env.CIS_USER),
     vapidSubject,
-    trustProxy: env.TRUST_PROXY === '1',
+    trustProxy: Math.max(0, Math.trunc(Number(env.TRUST_PROXY ?? 0)) || 0),
   }
 }

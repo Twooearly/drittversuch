@@ -71,10 +71,26 @@ Installation noch Benachrichtigungen), zum Beispiel mit Caddy:
 ```caddyfile
 drittversuch.example.org {
 	reverse_proxy 127.0.0.1:8787
+	# Nur nötig, wenn Zugriffe protokolliert werden: Ablage-ID und Einladungscode gehören nicht ins Log
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(/vault/|[?]).*" "${1}REDACTED"
+				request>headers>X-Drittversuch-Code delete
+			}
+		}
+	}
 }
 ```
 
-Einladungslink für die Zenturie: `https://drittversuch.example.org/?code=DEIN_CODE`
+Die App wertet aus `X-Forwarded-For` nur so viele Einträge von rechts aus, wie Proxys davor stehen (`TRUST_PROXY`, Standard 1; mit
+Cloudflare davor 2). Ein zu hoher Wert macht die Rate-Limits fälschbar.
+
+Grenzen: 5 abgelehnte CIS-Logins je Konto und 30 falsche Codes je Adresse in 15 Minuten, danach `429`. Das nak-Image ist im
+`Dockerfile` per Digest gepinnt und wird nicht von selbst aktualisiert.
+
+Einladungslink für die Zenturie: `https://drittversuch.example.org/#code=DEIN_CODE` (alte Links mit `?code=` gehen weiter, stehen dann aber im Log des Proxys)
 
 Auf dem iPhone muss Drittversuch zuerst über „Teilen → Zum Home-Bildschirm“ installiert und von dort geöffnet werden; erst
 dann sind Benachrichtigungen möglich. Die App führt durch diese Schritte.

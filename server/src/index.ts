@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { buildApp } from './app.ts'
 import { Deletions } from './deletion.ts'
 import { loadConfig } from './config.ts'
-import { fetchGrades } from './nak.ts'
+import { fetchGrades, watcherLane } from './nak.ts'
 import { Push } from './push.ts'
 import { Vaults } from './vault.ts'
 import { Watcher } from './watcher.ts'
@@ -23,7 +23,7 @@ const app = await buildApp(config, push, { vaults, deletions })
 const watcher = new Watcher({
   dataDir: config.dataDir,
   accounts: config.accounts,
-  fetch: (account, sessionDir) => fetchGrades(config.nakBin, account, sessionDir),
+  fetch: (account, sessionDir) => fetchGrades(config.nakBin, account, sessionDir, watcherLane),
   notify: (payload) => push.notify(payload),
   log: (message) => app.log.info(message),
 })
