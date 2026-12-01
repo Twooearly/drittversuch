@@ -7,11 +7,22 @@ import { KIND_NAME } from '../screens/TicketScreen'
 import { calm, PackMini } from './Pack'
 
 /** So viel Weg (px) blättert um ein Los weiter */
-const STEP = 120
+const STEP = 190
 /** Ab hier (px) ist es Blättern und kein Antippen mehr */
 const SLOP = 8
-/** So viele Lose lugen hinter dem vordersten hervor */
+/** So viele Lose lugen hinter dem vordersten hervor; alle weiteren liegen deckungsgleich unter dem letzten davon */
 const BEHIND = 2
+const TILT = [0, 2.2, -2.6]
+
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k
+const mod = (a: number, n: number) => ((a % n) + n) % n
+
+/** Lage eines ruhenden Loses in der Tiefe d (0 = vorn) */
+function slot(d: number) {
+  const x = Math.min(BEHIND, Math.max(0, d))
+  const i = Math.min(BEHIND - 1, Math.floor(x))
+  return { y: x * 12, tilt: lerp(TILT[i], TILT[i + 1], x - i), scale: 1 - x * 0.03, shade: 1 - x * 0.08 }
+}
 
 // Überlebt das Öffnen eines Loses: danach liegt der Stapel noch an derselben Stelle
 let lastId = ''
@@ -26,15 +37,7 @@ function badgeOf(t: Ticket): string {
   return t.backfill ? 'NACHGEHOLT' : 'NEU'
 }
 
-function Chevron({ up }: { up?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d={up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
-    </svg>
-  )
-}
-
-/** Ungerubbelte Lose als Stapel. Hochwischen blättert zum nächsten, runterwischen zurück; Antippen öffnet das vorderste. */
+/** Ungerubbelte Lose als Stapel. Wischen blättert endlos im Kreis: hoch schiebt das vorderste hinten unter den Stapel, runter holt das hinterste nach vorn. Antippen öffnet. */
 export function Stack({ tickets }: { tickets: Ticket[] }) {
   const last = tickets.length - 1
   const clamp = (n: number) => Math.max(0, Math.min(last, n))
@@ -49,25 +52,28 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
 
   const paint = () => {
     const { pos } = s.current
+    const n = tickets.length
     cards.current.forEach((el, i) => {
-      const rel = i - pos
-      const tilt = i % 2 ? 2.2 : -2.4
-      if (rel < 0) {
-        // Weggeblättert: nach oben raus
-        el.style.transform = `translateY(${rel * 85}%) rotate(${rel * 5}deg)`
-        el.style.opacity = String(Math.max(0, Math.min(1, 1.6 + rel * 1.7)))
-      } else {
-        el.style.transform = `translateY(${rel * 0.75}rem) rotate(${tilt * Math.min(1, rel)}deg) scale(${1 - rel * 0.03})`
-        el.style.opacity = String(Math.max(0, Math.min(1, BEHIND + 1 - rel)))
-      }
-      el.style.filter = rel > 0.02 ? `brightness(${1 - Math.min(rel, 3) * 0.08})` : ''
+      const rel = mod(i - pos, n)
+      // Zwischen hinterstem Platz und vorn ist das Los unterwegs: u = 0 vorn, 1 hinten angekommen
+      const u = n > 1 && rel > n - 1 ? n - rel : 0
+      const a = slot(u ? 0 : rel)
+      const b = slot(n - 1)
+      const arc = Math.sin(Math.PI * u)
+      const y = lerp(a.y, b.y, u)
+      const tilt = lerp(a.tilt, b.tilt, u) - arc * 4
+      // Am Scheitel ist es über dem Stapel ganz frei, dort wechselt es von vorn nach hinten
+      el.style.transform = `translateY(${y}px) translateY(${-arc * 94}%) rotate(${tilt}deg) scale(${lerp(a.scale, b.scale, u) - arc * 0.2})`
+      el.style.zIndex = String(u ? (u < 0.5 ? 1001 : 0) : 1000 - Math.round(rel * 10))
+      const shade = lerp(a.shade, b.shade, u)
+      el.style.filter = shade < 0.998 ? `brightness(${shade})` : ''
     })
   }
 
   const setPos = (pos: number) => {
     const st = s.current
     st.pos = pos
-    const i = clamp(Math.round(pos))
+    const i = mod(Math.round(pos), tickets.length)
     if (i !== st.shown) {
       st.shown = i
       buzz(6)
@@ -80,13 +86,13 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
     const st = s.current
     cancelAnimationFrame(st.frame)
     const from = st.pos
-    const to = clamp(target)
+    const to = target
     if (calm) {
       setPos(to)
       return
     }
     const t0 = performance.now()
-    const ms = 240 + Math.min(3, Math.abs(to - from)) * 50
+    const ms = 260 + Math.min(4, Math.abs(to - from)) * 110
     const step = (now: number) => {
       const k = Math.max(0, Math.min(1, (now - t0) / ms))
       setPos(from + (to - from) * (1 - Math.pow(1 - k, 3)))
@@ -138,9 +144,7 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
     st.v = st.v * 0.4 + ((e.clientY - st.lastY) / dt) * 0.6
     st.lastY = e.clientY
     st.lastT = e.timeStamp
-    const raw = st.pos0 - dy / STEP
-    // An den Enden zäh
-    setPos(raw < 0 ? raw * 0.25 : raw > last ? last + (raw - last) * 0.25 : raw)
+    setPos(st.pos0 - dy / STEP)
   }
   const up = (e: PointerEvent) => {
     const st = s.current
@@ -148,7 +152,9 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
     st.down = false
     const v = e.timeStamp - st.lastT > 80 ? 0 : st.v
     const from = Math.round(st.pos0)
-    let target = Math.round(st.pos - (v * 45) / STEP)
+    const d = st.pos - st.pos0
+    // Ein knappes Drittel des Wegs genügt zum Weiterblättern
+    let target = Math.round(st.pos + Math.sign(d) * 0.2 - (v * 45) / STEP)
     // Ein kurzer, schneller Wisch blättert immer mindestens um eins
     if (st.moved && target === from && Math.abs(v) > 0.3) target = from - Math.sign(v)
     settle(target)
@@ -157,11 +163,13 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
     const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (!d || !last) return
     e.preventDefault()
-    settle(s.current.shown + d)
+    settle(Math.round(s.current.pos) + d)
   }
 
   const wrapped = isWrapped(top)
-  const from = Math.max(0, current - 2)
+  // Nur was man sehen kann: die vorderen und die zwei, die gerade nach hinten wandern
+  const n = tickets.length
+  const visible = [...new Set([-2, -1, 0, 1, 2, 3, 4].map((d) => mod(current + d, n)))].sort((a, b) => a - b)
   const sub = top.backfill && top.gradedAt ? `eingetragen am ${when(top.gradedAt)}` : top.demo ? 'Probe-Los' : ''
 
   return (
@@ -175,14 +183,13 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
         onPointerUp={up}
         onPointerCancel={up}
       >
-        {tickets.slice(from, current + BEHIND + 3).map((t, k) => {
-          const i = from + k
+        {visible.map((i) => {
+          const t = tickets[i]
           const front = i === current
           return (
             <div
               key={t.id}
               class={`deck-card ${front ? 'is-front' : ''}`}
-              style={{ zIndex: 100 - k }}
               aria-hidden={!front}
               ref={(el) => {
                 if (el) cards.current.set(i, el)
@@ -217,17 +224,9 @@ export function Stack({ tickets }: { tickets: Ticket[] }) {
         })}
       </div>
       {last > 0 && (
-        <div class="deck-nav">
-          <button type="button" class="icon-btn" aria-label="Voriges Los" disabled={current === 0} onClick={() => settle(s.current.shown - 1)}>
-            <Chevron up />
-          </button>
-          <span aria-live="polite">
-            {current + 1} von {tickets.length}
-          </span>
-          <button type="button" class="icon-btn" aria-label="Nächstes Los" disabled={current === last} onClick={() => settle(s.current.shown + 1)}>
-            <Chevron />
-          </button>
-        </div>
+        <p class="deck-count" aria-live="polite">
+          {current + 1} von {n}
+        </p>
       )}
       <p class="pack-cta">{wrapped ? 'Antippen und aufreißen ›' : 'Antippen und weiterrubbeln ›'}</p>
       <p class="pack-sub">{sub}&nbsp;</p>

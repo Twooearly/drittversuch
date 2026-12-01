@@ -9,7 +9,7 @@ die Note selbst sieht man erst nach dem Freirubbeln.
 Zwei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten) und der
 **Noten-Bandit** (Hebel ziehen, bis drei Gleiche stehen).
 
-Den Stapel blättert man durch Wischen nach oben und unten durch und öffnet das Los, das gerade vorn liegt.
+Den Stapel blättert man durch Wischen nach oben und unten im Kreis durch (das vordere Los wandert hinten unter den Stapel) und öffnet das Los, das gerade vorn liegt.
 
 Jedes Los kommt in einer Packung aus Goldfolie auf den Stapel; welche Los-Art drinsteckt, sieht man erst nach dem Öffnen.
 Antippen holt die Packung groß in die Mitte, dann reißt man sie rechts an der Naht (von oben oder unten) auf (ab 85 % reißt sie von
