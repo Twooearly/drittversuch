@@ -54,12 +54,12 @@ export function tierOf(value: number | null, status: string): Tier {
   return 'small'
 }
 
-/** Module mit Note, deren Schlüssel noch nicht bekannt ist */
+/** Module mit Note, deren Schlüssel noch nicht bekannt ist; Anerkennungen zählen nicht */
 export function newGrades(known: readonly string[], modules: readonly ApiModule[]): ApiModule[] {
   const seen = new Set(known)
   const out: ApiModule[] = []
   for (const m of modules) {
-    if (!hasGrade(m)) continue
+    if (!hasGrade(m) || m.recognized) continue
     const k = gradeKey(m)
     if (seen.has(k)) continue
     seen.add(k)

@@ -7,6 +7,8 @@ export interface ApiModule {
   status: string
   credits?: string
   entry_date?: string
+  /** „*“ im CIS: anerkannt – dafür gibt es kein Los */
+  recognized?: boolean
 }
 
 export type TicketKind = 'grid3' | 'slot'

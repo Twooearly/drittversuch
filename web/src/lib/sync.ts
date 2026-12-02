@@ -83,7 +83,8 @@ async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<numb
   const { modules, tester = false } = await fetchGrades(creds, code, pushEndpoint)
   // Erst jetzt steht fest, dass der Login stimmt – dann gehören auch die Schlüssel dazu
   const { known, modules: oldModules, vault } = getState()
-  const moduleNrs = modules.map((m) => m.module_nr).sort()
+  // Push nur für noch offene Module: wer bestanden hat, braucht keine Meldung zum nächsten Termin
+  const moduleNrs = modules.filter((m) => m.status !== 'bestanden').map((m) => m.module_nr).sort()
   const first = known === null
   const fresh = newGrades(known ?? [], modules)
   const tickets = await Promise.all(fresh.map(async (m) => createTicket(m, { ...(await ticketIdentity(keys, gradeKey(m))), backfill: first })))

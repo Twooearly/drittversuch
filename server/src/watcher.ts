@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { Account } from './config.ts'
 import type { NakModule } from './nak.ts'
 import type { PushPayload } from './push.ts'
-import { type Releases, attemptOf } from './releases.ts'
+import { type Releases, announceable, attemptOf } from './releases.ts'
 import { readJson, writeJson } from './store.ts'
 
 interface SeenState {
@@ -101,7 +101,7 @@ export class Watcher {
           }
           everSeen.add(key)
           // Schon über den Login eines anderen gemeldet
-          if (this.deps.releases?.fromWatcher(m, true)) continue
+          if (this.deps.releases?.fromWatcher(m, true) || !announceable(m)) continue
           fresh.push(m)
         }
         if (baseline) this.deps.log(`Watcher ${account.id}: Ausgangslage mit ${Object.keys(seen).length} Noten gespeichert.`)

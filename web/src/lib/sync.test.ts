@@ -83,3 +83,11 @@ it('Rubbeln im offenen Los nimmt keinen Fortschritt vom anderen Gerät zurück',
   saveProgress(t.id, { pullsDone: 1 })
   expect(getState().tickets[0]).toMatchObject({ revealed: [true, true, false], pullsDone: 3 })
 })
+
+it('Push-Abo nur für noch nicht bestandene Module', async () => {
+  api.fetchGrades.mockResolvedValue({
+    modules: [mod, { ...mod, module_nr: 'I2', grade: '5,0', grade_value: 5, status: 'nicht bestanden' }, { ...mod, module_nr: 'I3', grade: '', status: 'offen' }],
+  })
+  await sync(login('alt'))
+  expect(getState().modules).toEqual(['I2', 'I3'])
+})

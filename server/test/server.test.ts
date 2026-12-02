@@ -297,6 +297,33 @@ test('Login meldet frische Noten an die anderen mit dem Modul: einmal, nicht sic
   assert.deepEqual(await watcher.tick(), ['W1'])
 })
 
+test('Veröffentlicht heißt: dieser Prüfungstermin; Anerkennungen und Transfermodule melden nichts und blockieren nichts', async () => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'drittversuch-rel-'))
+  const today = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const fresh = (nr: string, over: Partial<NakModule> = {}) => mod(nr, 'bestanden', { entry_date: today, ...over })
+  // Alter Stand vor performance_id: bleibt gültig
+  await writeFile(path.join(dataDir, 'released.json'), JSON.stringify({ 'A1|1': 'relay' }))
+  const releases = new Releases(dataDir)
+  await releases.init()
+  assert.deepEqual(await releases.fromLogin([fresh('A1', { performance_id: '7' })]), [])
+  // Anerkannt und TM: nicht gemeldet, nicht gemerkt
+  assert.deepEqual(await releases.fromLogin([fresh('A2', { recognized: true }), fresh('TM1', { performance_id: '8' })]), [])
+  // Die echte Klausur in A2 meldet sich danach trotzdem
+  assert.deepEqual((await releases.fromLogin([fresh('A2', { performance_id: '9' })])).map((m) => m.module_nr), ['A2'])
+  // Zweiter Termin im selben Modul, auch mit gleicher Versuchszahl (andere Person): eigene Meldung
+  assert.deepEqual((await releases.fromLogin([fresh('A2', { performance_id: '10' })])).map((m) => m.module_nr), ['A2'])
+  assert.deepEqual(await releases.fromLogin([fresh('A2', { performance_id: '10', attempt: 2 })]), [])
+
+  // Watcher: TM und Anerkennung lösen keine Meldung aus
+  let modules = [mod('TM2', ''), mod('A3', '')]
+  const announced: string[] = []
+  const watcher = new Watcher({ dataDir, accounts: [{ id: 'o', user: 'u', pass: 'p' }], fetch: async () => modules, notify: async (p) => (announced.push(p.module_nr), 1), log: () => {}, releases })
+  await watcher.tick()
+  modules = [mod('TM2', 'bestanden'), mod('A3', '1,0', { recognized: true })]
+  assert.deepEqual(await watcher.tick(), [])
+  assert.deepEqual(announced, [])
+})
+
 test('Zenturie: nur beim ersten Login geprüft, fremde Zenturie abgelehnt, gespeichert nur als Hash', async () => {
   const { app, dataDir } = await setup({ zenturie: 'i23a' })
   const fixture = path.join(dataDir, 'z.json')

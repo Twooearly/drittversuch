@@ -32,7 +32,7 @@ Rubbel-Fortschritt synchronisiert.
 | `vapid.json` | Schlüssel für Web Push |
 | `vaults/` | Geräte-Sync: je Person eine verschlüsselte Ablage (bekannte Noten, Lose, Fortschritt). Schlüssel und Dateiname leitet die App per PBKDF2 aus dem CIS-Login ab; der Server sieht nur Chiffretext. |
 | `deletions.json` | Offene Löschanträge (Ablage-ID, Fälligkeit) und die IDs bereits gelöschter Ablagen |
-| `subscriptions.json` | Push-Adresse je Gerät und dessen Modulnummern – keine Noten, keine Namen |
+| `subscriptions.json` | Push-Adresse je Gerät und dessen noch nicht bestandene Modulnummern – keine Noten, keine Namen |
 | `seen.json` | Je Modul des Betreibers ein Hash der Note (zum Erkennen von Änderungen). Weil es nur wenige mögliche Noten gibt, lässt er sich zurückrechnen. |
 | `watch-owner/` | Aktive CIS-Sitzung des Betreibers – damit kommt man ins CIS |
 

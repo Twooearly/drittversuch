@@ -9,6 +9,10 @@ export interface NakModule {
   status: string
   credits?: string
   entry_date?: string
+  /** Der Prüfungstermin im CIS (Notenverteilung): gleich für alle, die ihn geschrieben haben */
+  performance_id?: string
+  /** „*“ im CIS: anerkannt, nicht geschrieben */
+  recognized?: boolean
 }
 
 export type NakErrorKind = 'login' | 'unavailable' | 'busy'
@@ -126,5 +130,7 @@ function pick(m: NakModule): NakModule {
     status: String(m.status ?? ''),
     credits: m.credits ? String(m.credits) : undefined,
     entry_date: m.entry_date ? String(m.entry_date) : undefined,
+    performance_id: m.performance_id ? String(m.performance_id) : undefined,
+    recognized: m.recognized === true || undefined,
   }
 }

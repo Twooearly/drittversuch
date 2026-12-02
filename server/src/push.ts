@@ -6,7 +6,7 @@ import { readJson, writeJson } from './store.ts'
 export interface Subscription {
   endpoint: string
   keys: { p256dh: string; auth: string }
-  /** Modulnummern des Geräts – die einzige teilnehmerbezogene Angabe auf dem Server */
+  /** Noch nicht bestandene Modulnummern des Geräts – die einzige teilnehmerbezogene Angabe auf dem Server */
   modules: string[]
   createdAt: string
 }

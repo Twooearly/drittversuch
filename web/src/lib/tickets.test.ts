@@ -143,6 +143,9 @@ describe('Noten', () => {
     expect(newGrades([...known, gradeKey(list[2])], [retry])).toHaveLength(1)
     // geänderte Note ebenfalls
     expect(newGrades(known, [mod({ grade: '1,3', grade_value: 1.3 })])).toHaveLength(1)
+
+    // anerkannt: kein Los
+    expect(newGrades([], [mod({ module_nr: 'I154', recognized: true })])).toHaveLength(0)
   })
 
   it('stuft Noten ein', () => {
