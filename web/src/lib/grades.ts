@@ -54,16 +54,22 @@ export function tierOf(value: number | null, status: string): Tier {
   return 'small'
 }
 
-/** Module mit Note, deren Schlüssel noch nicht bekannt ist; Anerkennungen zählen nicht */
+/**
+ * Module mit Note, deren Schlüssel noch nicht bekannt ist; Anerkennungen zählen nicht. Das CIS zeigt je Modul nur den
+ * neuesten Versuch: die Versuche davor waren durchgefallen und kommen als 5,0 dazu (sonst fehlt das Los, wer später einsteigt).
+ */
 export function newGrades(known: readonly string[], modules: readonly ApiModule[]): ApiModule[] {
   const seen = new Set(known)
   const out: ApiModule[] = []
   for (const m of modules) {
     if (!hasGrade(m) || m.recognized) continue
-    const k = gradeKey(m)
-    if (seen.has(k)) continue
-    seen.add(k)
-    out.push(m)
+    const earlier = Array.from({ length: attemptOf(m) - 1 }, (_, i): ApiModule => ({ ...m, grade: '5,0', grade_value: 5, attempt: i + 1, status: 'nicht bestanden', entry_date: undefined }))
+    for (const g of [...earlier, m]) {
+      const k = gradeKey(g)
+      if (seen.has(k)) continue
+      seen.add(k)
+      out.push(g)
+    }
   }
   return out
 }

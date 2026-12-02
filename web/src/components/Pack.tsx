@@ -68,6 +68,7 @@ function Print({ ticket }: { ticket: Ticket }) {
     <div class="pack-print">
       <p class="pack-title">{ticket.title}</p>
       <p class="pack-meta">{ticket.moduleNr}</p>
+      {ticket.attempt > 1 && <p class="pack-meta">{T.los.packVersuch(ticket.attempt)}</p>}
     </div>
   )
 }

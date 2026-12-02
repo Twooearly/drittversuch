@@ -100,6 +100,8 @@ export const T = {
     },
     unterzeile: 'Drittversuch · Die Notenlotterie',
     modul: (nr: string) => `Modul ${nr}`,
+    /** Auf der Packung, ab dem zweiten Versuch */
+    packVersuch: (n: number) => (n === 2 ? 'Zweitversuch' : n === 3 ? 'Drittversuch' : `${n}. Versuch`),
     kleingedrucktes: 'Rechtsweg ausgeschlossen. Hilfe unter fckhsba.de',
     /** Zenturie: wie viele mit dem Los schon gerubbelt haben */
     zenturie: (offen: number, von: number) => `${offen} von ${von} aus deiner Zenturie haben ihr Los schon geöffnet`,

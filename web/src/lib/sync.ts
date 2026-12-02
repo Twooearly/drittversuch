@@ -88,7 +88,9 @@ async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<numb
   const moduleNrs = modules.filter((m) => m.status !== 'bestanden').map((m) => m.module_nr).sort()
   const first = known === null
   const fresh = newGrades(known ?? [], modules)
-  const tickets = await Promise.all(fresh.map(async (m) => createTicket(m, { ...(await ticketIdentity(keys, gradeKey(m))), backfill: first })))
+  // Ergänzte frühere Versuche sind immer nachgeholt
+  const shown = new Set(modules.map(gradeKey))
+  const tickets = await Promise.all(fresh.map(async (m) => createTicket(m, { ...(await ticketIdentity(keys, gradeKey(m))), backfill: first || !shown.has(gradeKey(m)) })))
 
   // Lose vor `known` speichern: bricht es dazwischen ab, legt der nächste Abgleich sie noch einmal an statt nie
   addTickets(tickets)

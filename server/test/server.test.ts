@@ -136,9 +136,9 @@ test('Watcher: erster Lauf ist still, danach meldet er neue und geänderte Noten
   assert.deepEqual(await watcher.tick(), [])
   assert.deepEqual(announced[0], { type: 'new-ticket', module_nr: 'I151', title: 'Modul I151' })
 
-  // zweiter Versuch und geänderte Note zählen als neu
+  // geänderte Note zählt als neu; ein Wiederholungsversuch betrifft nur Einzelne und wird nicht gemeldet
   modules = [mod('I101', '1,3'), mod('I151', '2,3', { attempt: 2 })]
-  assert.deepEqual((await watcher.tick()).sort(), ['I101', 'I151'])
+  assert.deepEqual(await watcher.tick(), ['I101'])
 
   // Auf der Platte liegen nur Hashes
   const seen = await readFile(path.join(dataDir, 'seen.json'), 'utf8')
@@ -157,6 +157,8 @@ test('Watcher: Versuche getrennt, leere Ausgangslage, alte Einträge und fehlges
   for (let i = 0; i < 3; i++) assert.deepEqual(await watcher.tick(), [])
   // Ohne attempt steht der Versuch nur im Text
   modules = [mod('I1', '5,0'), mod('I1', '5,0 (2.Versuch)', { grade_value: 5, attempt: undefined })]
+  assert.deepEqual(await watcher.tick(), [])
+  modules = [mod('I1', '1,0')]
   assert.deepEqual(await watcher.tick(), ['I1'])
   assert.deepEqual(await watcher.tick(), [])
 
@@ -314,6 +316,8 @@ test('Veröffentlicht heißt: dieser Prüfungstermin; Anerkennungen und Transfer
   assert.deepEqual((await releases.fromLogin([fresh('A2', { exam_date: '02.12.2026' })])).map((m) => m.module_nr), ['A2'])
   // Derselbe Termin bei jemand anderem (anderer Versuch): nicht noch einmal
   assert.deepEqual(await releases.fromLogin([fresh('A2', { exam_date: '02.12.2026', attempt: 2 })]), [])
+  // Wiederholungstermin: keine Meldung an alle mit dem Modul
+  assert.deepEqual(await releases.fromLogin([fresh('A4', { exam_date: '01.12.2026', attempt: 2 })]), [])
 
   // Watcher: TM und Anerkennung lösen keine Meldung aus
   let modules = [mod('TM2', ''), mod('A3', '')]

@@ -197,6 +197,9 @@ describe('Noten', () => {
     // zweiter Versuch im selben Modul ist ein neues Los
     const retry = mod({ module_nr: 'I153', grade: '3,0 (2.Versuch)', grade_value: 3, attempt: 2 })
     expect(newGrades([...known, gradeKey(list[2])], [retry])).toHaveLength(1)
+    // Das CIS zeigt nur den neuesten Versuch: wer neu einsteigt, bekommt die Versuche davor als 5,0 dazu
+    const third = mod({ module_nr: 'I155', grade: '2,0 (3.Versuch)', grade_value: 2, attempt: 3 })
+    expect(newGrades([], [third]).map((m) => [m.attempt, labelOf(m)])).toEqual([[1, '5,0'], [2, '5,0'], [3, '2,0']])
     // geänderte Note ebenfalls
     expect(newGrades(known, [mod({ grade: '1,3', grade_value: 1.3 })])).toHaveLength(1)
 

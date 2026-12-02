@@ -18,10 +18,11 @@ function entryTime(text?: string): number | null {
 }
 
 /**
- * Was alle mit dem Modul betrifft: eine Note, nicht anerkannt, kein Transfermodul (die Arbeiten werden einzeln
- * bewertet). Alles andere wird weder gemeldet noch als veröffentlicht vermerkt.
+ * Was alle mit dem Modul betrifft: eine Note im Erstversuch, nicht anerkannt, kein Transfermodul (die Arbeiten werden einzeln
+ * bewertet). Ein Wiederholungstermin betrifft nur Einzelne und sagt nichts über die Noten der anderen.
+ * Alles andere wird weder gemeldet noch als veröffentlicht vermerkt.
  */
-export const announceable = (m: NakModule) => Boolean(m.module_nr && m.grade.trim() && !m.recognized && !/^TM\d+$/i.test(m.module_nr))
+export const announceable = (m: NakModule) => Boolean(m.module_nr && m.grade.trim() && !m.recognized && attemptOf(m) === 1 && !/^TM\d+$/i.test(m.module_nr))
 /**
  * Ein Prüfungstermin: Modul und Datum (die performance_id im CIS ist je Person). Ohne Datum wie früher Modul und Versuch.
  * Ältere Einträge zählen nicht mehr: sie sind älter als RELEASE_MAX_AGE_DAYS.
