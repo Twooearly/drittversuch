@@ -137,21 +137,10 @@ export const sfx = {
     burst(0.12, 900, 0.35)
     tones([{ f: 320, to: 960, d: 0.2, type: 'sine', v: 0.08 }])
   },
-  /** Daumen schnippt die Münze hoch: heller, nachklingender Ton */
-  flick: () =>
-    tones([
-      { f: 1900, to: 2700, d: 0.05, type: 'sine', v: 0.1 },
-      { f: 3520, t: 0.01, d: 0.45, type: 'sine', v: 0.09 },
-      { f: 5280, t: 0.01, d: 0.25, type: 'sine', v: 0.05 },
-    ]),
-  /** Münze trifft den Tisch; at in Sekunden ab jetzt, v 0–1 */
-  clink: (at: number, v: number) => {
-    const f = 2600 + Math.random() * 500
-    tones([
-      { f, t: at, d: 0.05 + 0.12 * v, type: 'sine', v: 0.2 * v },
-      { f: f * 1.51, t: at, d: 0.04 + 0.08 * v, type: 'sine', v: 0.12 * v },
-      { f: f * 2.37, t: at, d: 0.03 + 0.05 * v, type: 'sine', v: 0.07 * v },
-    ])
+  /** Kugel schlägt an einen Steg zwischen zwei Fächern; v 0–1 */
+  clack: (v: number) => {
+    burst(0.03, 3200, 0.3 * v)
+    tones([{ f: 2200 + Math.random() * 400, d: 0.03, type: 'square', v: 0.035 * v }])
   },
   coin: () => tones([{ f: 1976, d: 0.06, type: 'square', v: 0.05 }, { f: 2637, t: 0.05, d: 0.25, type: 'square', v: 0.05 }]),
 }

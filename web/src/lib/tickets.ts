@@ -73,14 +73,6 @@ export function buildPulls(real: string, r: Rng): string[][] {
   return pulls
 }
 
-/** Münzwurf: jeder Wurf landet mit 45 % auf der Kante (dann nochmal), höchstens dreimal; der letzte zeigt das Ergebnis */
-export function buildFlips(r: Rng): string[][] {
-  const flips: string[][] = []
-  while (flips.length < 3 && r.next() < 0.45) flips.push(['kante'])
-  flips.push(['ergebnis'])
-  return flips
-}
-
 /** Bandit mit ✓ und ✗: jeder Zug davor zeigt zwei Gleiche und das andere; welches das Paar ist, ist Zufall */
 export function buildSymbolPulls(real: string, r: Rng): string[][] {
   const count = 2 + r.int(4) // 2–5 Züge
@@ -94,9 +86,17 @@ export function buildSymbolPulls(real: string, r: Rng): string[][] {
   return pulls
 }
 
-/** Zahl-Noten: 3x3 oder Bandit. ✓/✗-Noten: Münzwurf oder Bandit mit Haken und Kreuz. */
+/** Roulette: jeder Dreh landet mit 35 % auf der grünen III (dann nochmal), höchstens zweimal; der letzte zeigt das Ergebnis */
+export function buildSpins(r: Rng): string[][] {
+  const spins: string[][] = []
+  while (spins.length < 2 && r.next() < 0.35) spins.push(['III'])
+  spins.push(['ergebnis'])
+  return spins
+}
+
+/** Zahl-Noten: 3x3, Bandit oder Roulette. ✓/✗-Noten: Bandit mit Haken und Kreuz oder Roulette auf Rot/Schwarz. */
 function pickKind(numeric: boolean, r: Rng): TicketKind {
-  return r.pick(numeric ? (['grid3', 'slot'] as const) : (['coin', 'slot'] as const))
+  return r.pick(numeric ? (['grid3', 'slot', 'roulette'] as const) : (['slot', 'roulette'] as const))
 }
 
 export interface TicketOptions {
@@ -153,7 +153,7 @@ export function createTicket(m: ApiModule, opts: TicketOptions = {}): Ticket {
   const numeric = isNumeric(label)
   const kind: TicketKind = opts.kind ?? pickKind(numeric, r)
   const cells = kind === 'grid3' ? buildGrid3(label, r) : []
-  const pulls = kind === 'slot' ? (numeric ? buildPulls(label, r) : buildSymbolPulls(label, r)) : kind === 'coin' ? buildFlips(r) : []
+  const pulls = kind === 'slot' ? (numeric ? buildPulls(label, r) : buildSymbolPulls(label, r)) : kind === 'roulette' ? buildSpins(r) : []
   const serial = `NAK-${String(seed % 1000000).padStart(6, '0')}-${String(r.int(100)).padStart(2, '0')}`
   return {
     id: opts.id ?? `${seed.toString(36)}-${(opts.now ?? Date.now()).toString(36)}`,
@@ -197,9 +197,9 @@ export function createDemoTicket(kind?: TicketKind, grade?: string): Ticket {
   const seed = randomSeed()
   // eigener Zufall für Note und Titel: derselbe Seed bestimmt sonst auch die Los-Art, und beides hinge zusammen
   const r = rng(randomSeed())
-  // Ohne Vorgabe eine Note, die zur Los-Art passt: Münzwurf nur ✓/✗, 3x3 nur Zahlen
+  // Ohne Vorgabe eine Note, die zur Los-Art passt: 3x3 nur Zahlen
   const symbols = [SYMBOL_PASS, SYMBOL_FAIL]
-  const g = grade ?? r.pick(kind === 'coin' ? symbols : kind === 'grid3' ? SCALE : [...SCALE, ...symbols])
+  const g = grade ?? r.pick(kind === 'grid3' ? SCALE : [...SCALE, ...symbols])
   const symbol = symbols.includes(g)
   const value = symbol ? null : Number(g.replace(',', '.'))
   const failed = symbol ? g === SYMBOL_FAIL : value! > 4

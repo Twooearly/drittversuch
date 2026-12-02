@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SCALE, average, gradeKey, guessResult, labelOf, newGrades, normalizeGrade, tierOf } from './grades'
 import { rng } from './rng'
-import { buildFlips, buildGrid3, buildPulls, buildSymbolPulls, createDemoTicket, createTicket, isWrapped, migrateTicket, openTicketFor, parseEntryDate, stackOrder } from './tickets'
+import { buildGrid3, buildPulls, buildSpins, buildSymbolPulls, createDemoTicket, createTicket, isWrapped, migrateTicket, openTicketFor, parseEntryDate, stackOrder } from './tickets'
 import type { ApiModule, Ticket } from './types'
 
 const count = (xs: string[], x: string) => xs.filter((c) => c === x).length
@@ -129,33 +129,33 @@ describe('createTicket', () => {
     expect(a).toEqual(b)
   })
 
-  it('gibt ✓/✗-Noten Münzwurf oder Bandit, nie das 3x3-Los', () => {
+  it('gibt ✓/✗-Noten den Banditen mit Haken und Kreuz oder das Roulette, nie das 3x3-Los', () => {
     const kinds = new Set<string>()
     for (let seed = 1; seed < 50; seed++) {
       const t = createTicket(mod({ grade: 'bestanden', grade_value: null }), { seed })
       kinds.add(t.kind)
       expect(t.label).toBe('✓')
+      if (t.kind === 'slot') expect(t.pulls.at(-1)).toEqual(['✓', '✓', '✓'])
     }
-    expect([...kinds].sort()).toEqual(['coin', 'slot'])
+    expect([...kinds].sort()).toEqual(['roulette', 'slot'])
   })
 
-  it('Münzwurf: höchstens dreimal Kante, dann das Ergebnis; Kante kommt oft vor', () => {
-    let withEdge = 0
-    for (let seed = 1; seed <= 500; seed++) {
-      const flips = buildFlips(rng(seed))
-      expect(flips.length).toBeGreaterThanOrEqual(1)
-      expect(flips.length).toBeLessThanOrEqual(4)
-      expect(flips.at(-1)).toEqual(['ergebnis'])
-      if (flips.length > 1) withEdge++
-    }
-    expect(withEdge).toBeGreaterThan(180)
-    expect(withEdge).toBeLessThan(270)
-  })
-
-  it('gibt Zahl-Noten 3x3 oder Bandit, nie den Münzwurf', () => {
+  it('gibt Zahl-Noten alle drei Los-Arten', () => {
     const kinds = new Set<string>()
     for (let seed = 1; seed <= 200; seed++) kinds.add(createTicket(mod(), { seed }).kind)
-    expect([...kinds].sort()).toEqual(['grid3', 'slot'])
+    expect([...kinds].sort()).toEqual(['grid3', 'roulette', 'slot'])
+  })
+
+  it('Roulette: höchstens zweimal III, dann das Ergebnis', () => {
+    let zeros = 0
+    for (let seed = 1; seed <= 500; seed++) {
+      const spins = buildSpins(rng(seed))
+      expect(spins.length).toBeLessThanOrEqual(3)
+      expect(spins.at(-1)).toEqual(['ergebnis'])
+      if (spins.length > 1) zeros++
+    }
+    expect(zeros).toBeGreaterThan(130)
+    expect(zeros).toBeLessThan(220)
   })
 })
 

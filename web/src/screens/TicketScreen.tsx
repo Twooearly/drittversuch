@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { SEAM, Unwrap } from '../components/Pack'
-import { CoinFlip } from '../games/CoinFlip'
 import { Finale } from '../games/Finale'
 import { GridTicket } from '../games/GridTicket'
 import { Guess } from '../games/Guess'
+import { Roulette } from '../games/Roulette'
 import { SlotMachine } from '../games/SlotMachine'
 import { getState, saveProgress, update, updateTicket, useStore } from '../lib/store'
 import type { Count } from '../lib/api'
@@ -138,8 +138,13 @@ export function TicketScreen({ id }: { id: string }) {
             <Guess ticket={ticket} onGuess={(guess) => updateTicket(ticket.id, { guess })} />
           ) : ticket.kind === 'slot' ? (
             <SlotMachine ticket={ticket} onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })} onWin={win} />
-          ) : ticket.kind === 'coin' ? (
-            <CoinFlip ticket={ticket} onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })} onWin={win} />
+          ) : ticket.kind === 'roulette' ? (
+            <Roulette
+              ticket={ticket}
+              onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })}
+              onBet={(bet) => updateTicket(ticket.id, { bet })}
+              onWin={win}
+            />
           ) : (
             <GridTicket ticket={ticket} onProgress={(revealed) => saveProgress(ticket.id, { revealed })} onWin={win} />
           )}

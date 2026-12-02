@@ -390,91 +390,66 @@ select {
   box-shadow: 0 3px 0 #2a1a0a;
   font-size: 1.15rem;
 }
+.guess-chip-word {
+  font-size: 1rem;
+}
 .guess-chip:active {
   translate: 0 3px;
   box-shadow: none;
 }
 
-/* ───────── Münzwurf ───────── */
+/* ───────── Roulette ───────── */
 
-.ticket-coin {
-  --t-main: #7fd8ff;
-  --t-band: #0b3a5c;
+.ticket-roulette {
+  --t-main: #36d17c;
+  --t-band: #0b3d22;
   --t-band-ink: #ffd400;
 }
-.coin-table {
-  --coin: 8.5rem;
-  position: relative;
-  display: grid;
-  height: 15rem;
-  place-items: center;
+.roulette {
+  padding: 0.5rem;
   border: 3px solid #2a1a0a;
   border-radius: 1rem;
-  background: radial-gradient(circle at 50% 45%, #1f8a4c, #0d5a2e 70%, #08401f);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.2), inset 0 -10px 30px rgba(0, 0, 0, 0.35);
-  perspective: 700px;
+  background: radial-gradient(circle at 50% 40%, #1f8a4c, #0d5a2e 70%, #08401f);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.2);
+}
+.roulette svg {
+  display: block;
+  width: 100%;
+  max-width: 22rem;
+  margin: 0 auto;
   touch-action: none;
   cursor: grab;
-  user-select: none;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.35));
 }
-.coin-table.is-won {
-  animation: flash 0.5s 3;
+.roulette-label {
+  fill: #fff;
+  font-family: var(--font-display);
+  text-anchor: middle;
+  dominant-baseline: central;
 }
-.coin-shadow,
-.coin {
-  grid-area: 1 / 1;
-  width: var(--coin);
-  height: var(--coin);
+.roulette-winner {
+  animation: flash 0.5s 4;
 }
-.coin-shadow {
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), transparent);
-  opacity: 0.55;
-  translate: 6px 10px;
+.roulette.is-won .roulette-winner {
+  filter: brightness(1.6);
 }
-.coin {
-  position: relative;
-  transform-style: preserve-3d;
-  will-change: transform;
+.bet-chip {
+  padding: 0.6rem 0;
+  border: 3px solid #2a1a0a;
+  border-radius: 0.7rem;
+  box-shadow: 0 4px 0 #2a1a0a;
+  color: #fff;
+  font-size: 1.2rem;
 }
-.coin.is-idle {
-  animation: teeter 2.6s ease-in-out infinite;
+.bet-chip:active {
+  translate: 0 4px;
+  box-shadow: none;
 }
-.coin-face {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  border-radius: 50%;
-  color: #5a3a00;
-  background: radial-gradient(circle at 35% 30%, #fff3a6, #f6c41c 45%, #c78f00 80%, #8a6100);
-  box-shadow: inset 0 0 0 6px #c78f00, inset 0 0 0 8px #fff3a6, inset 0 0 0 10px #a77700;
-  backface-visibility: hidden;
+.bet-rot {
+  background: #e4002b;
 }
-.coin-kopf {
-  transform: translateZ(6px);
-}
-.coin-zahl {
-  transform: rotateX(180deg) translateZ(6px);
-}
-.coin-edge {
-  position: absolute;
-  top: calc(50% - 6px);
-  left: 0;
-  width: 100%;
-  height: 12px;
-  border-radius: 3px;
-  background:
-    repeating-linear-gradient(90deg, rgba(90, 58, 0, 0.45) 0 1px, transparent 1px 4px),
-    linear-gradient(#fff3a6, #e0a800 50%, #8a6100);
-  transform: rotateX(-90deg);
-}
-@keyframes teeter {
-  0%, 100% { transform: rotateX(84deg); }
-  50% { transform: rotateX(96deg); }
+.bet-schwarz {
+  background: #1d1712;
 }
 
 /* ───────── Auflösung ───────── */
@@ -1009,3 +984,4 @@ select {
     animation: fadein 0.3s both !important;
   }
 }
+

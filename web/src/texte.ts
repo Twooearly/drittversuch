@@ -95,7 +95,7 @@ export const T = {
     art: {
       grid3: '3 GEWINNT',
       slot: 'NOTEN-BANDIT',
-      coin: 'MÜNZWURF',
+      roulette: 'NOTEN-ROULETTE',
     },
     unterzeile: 'Drittversuch · Die Notenlotterie',
     modul: (nr: string) => `Modul ${nr}`,
@@ -129,25 +129,29 @@ export const T = {
     hebel: 'Hebel ziehen',
   },
 
-  /** Münzwurf: bestanden oder nicht */
-  muenze: {
-    start: 'Wisch die Münze nach oben!',
-    /** Nach einer Landung auf der Kante (zufällig einer) */
-    kante: ['Auf der Kante! Nochmal.', 'Steht. Auf der Kante. Nochmal!', 'Die dritte Seite … nochmal!'],
-    anleitung: 'Nach oben wischen oder antippen.',
-    wuerfe: (n: number) => `Würfe bisher: ${n}`,
-    kopf: 'BESTANDEN',
-    zahl: 'DURCH',
+  /** Noten-Roulette */
+  roulette: {
+    start: 'Wisch über den Kessel!',
+    /** Bei ✓/✗-Losen vor dem ersten Dreh */
+    setzen: 'Worauf setzt du?',
+    rot: 'Rot',
+    schwarz: 'Schwarz',
+    gesetzt: (farbe: string) => `Du hast auf ${farbe} gesetzt. Wisch über den Kessel!`,
+    /** Kugel liegt auf der grünen III (zufällig einer) */
+    null: ['III – Drittversuch! Nochmal drehen.', 'Grüne III! Nochmal.', 'Die III. Noch eine Runde!'],
+    anleitungNoten: 'Wo die Kugel liegen bleibt, steht deine Note.',
+    anleitungFarbe: 'Bestanden: Die Kugel trifft deine Farbe. Durchgefallen: die andere.',
+    drehe: (n: number) => `Drehungen bisher: ${n}`,
     /** Screenreader */
-    werfen: 'Münze werfen',
+    kessel: 'Kessel drehen',
   },
 
   /** Schätzfrage vor dem Los */
   schaetzen: {
     frage: 'Was schätzt du?',
     text: 'Tipp deine Note, bevor du sie siehst.',
-    bestanden: 'Bestanden',
-    durch: 'Durchgefallen',
+    bestanden: '✓ Bestanden',
+    durch: '✗ Durch',
     weissNicht: 'Keine Ahnung',
     /** Screenreader */
     fenster: 'Note schätzen',

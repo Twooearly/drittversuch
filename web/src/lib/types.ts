@@ -11,7 +11,7 @@ export interface ApiModule {
   recognized?: boolean
 }
 
-export type TicketKind = 'grid3' | 'slot' | 'coin'
+export type TicketKind = 'grid3' | 'slot' | 'roulette'
 export type Tier = 'jackpot' | 'win' | 'small' | 'niete'
 
 export interface Ticket {
@@ -32,7 +32,7 @@ export interface Ticket {
   serial: string
   /** Felder für grid3 (9) */
   cells: string[]
-  /** Walzen-Ergebnisse je Zug für slot; bei coin ein Eintrag je Wurf (alle bis auf den letzten landen auf der Kante) */
+  /** Walzen-Ergebnisse je Zug für slot; bei roulette ein Eintrag je Dreh (alle bis auf den letzten landen auf der III) */
   pulls: string[][]
   revealed: boolean[]
   pullsDone: number
@@ -48,6 +48,8 @@ export interface Ticket {
   demo?: boolean
   /** Vorher geschätzte Note; '' = übersprungen. Wird nur einmal gesetzt. */
   guess?: string
+  /** Roulette mit ✓/✗-Note: gesetzte Farbe. Bestanden trifft sie, durchgefallen die andere. Wird nur einmal gesetzt. */
+  bet?: 'rot' | 'schwarz'
 }
 
 export interface Creds {

@@ -6,9 +6,11 @@
 Noten aus dem CIS der NORDAKADEMIE als Rubbellos. Sobald eine neue Note eingetragen ist, kommt eine Benachrichtigung –
 die Note selbst sieht man erst nach dem Freirubbeln.
 
-Drei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten), der **Noten-Bandit** (Hebel ziehen, bis drei Gleiche stehen)
-und der **Münzwurf** (nach oben wischen; die Münze landet oft auf der Kante, dann nochmal). Noten mit Zahl bekommen
-3 gewinnt oder den Banditen, Noten ohne Zahl (bestanden / nicht bestanden) den Münzwurf oder den Banditen mit ✓ und ✗.
+Drei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten), der **Noten-Bandit** (Hebel ziehen, bis drei Gleiche
+stehen) und das **Noten-Roulette** (über den Kessel wischen; die grüne III heißt nochmal drehen). Noten mit Zahl bekommen
+eine der drei, die Fächer des Roulettes tragen dann Noten. Noten ohne Zahl (bestanden / nicht bestanden) bekommen den
+Banditen mit ✓ und ✗ oder das Roulette: Man setzt auf Rot oder Schwarz, bestanden trifft die eigene Farbe, durchgefallen
+die andere.
 
 Vor dem ersten Rubbeln fragt das Los nach einer Schätzung; ein Volltreffer gibt Extra-Konfetti und ein 🎯 in der Sammlung.
 Das Ergebnis zeigt, wie sich der nach Credits gewichtete Schnitt ändert, und – bei frischen Noten – als wievielte Person
