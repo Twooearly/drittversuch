@@ -43,7 +43,20 @@ document.addEventListener('visibilitychange', () => {
 })
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  void navigator.serviceWorker.register('/sw.js')
+  const reg = navigator.serviceWorker.register('/sw.js')
+  // iOS holt eine PWA oft nur aus dem Hintergrund statt sie neu zu laden und sucht dann nicht nach Updates
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') reg.then((r) => r.update()).catch(() => {})
+  })
+  // Neuer Service Worker übernimmt: neu laden, aber nie mitten in einem Los – dann erst beim Verlassen der App
+  const updating = !!navigator.serviceWorker.controller
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!updating) return
+    if (/^#?\/?$/.test(location.hash)) return location.reload()
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') void flushPush(true).then(() => location.reload())
+    })
+  })
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'open' && typeof e.data.hash === 'string') location.hash = e.data.hash
     if (e.data?.type === 'sync') quietSync()
