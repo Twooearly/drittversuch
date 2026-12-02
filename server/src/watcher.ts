@@ -33,6 +33,9 @@ export class Watcher {
   private timer: NodeJS.Timeout | null = null
   private busy = false
   private deps: WatcherDeps
+  private intervalMin = 15
+  /** Letzter Durchlauf, in dem jeder Account abgerufen werden konnte; Start zählt als Schonfrist */
+  private lastOk = Date.now()
 
   constructor(deps: WatcherDeps) {
     this.deps = deps
@@ -53,12 +56,18 @@ export class Watcher {
       this.deps.log('Watcher aus: CIS_USER/CIS_PASS nicht gesetzt.')
       return
     }
+    this.intervalMin = intervalMin
     const loop = () => {
       // etwas Streuung, damit das CIS keinen festen Takt sieht
       const wait = intervalMin * 60_000 * (0.9 + Math.random() * 0.2)
       this.timer = setTimeout(() => void this.safeTick().finally(loop), wait)
     }
     void this.safeTick().finally(loop)
+  }
+
+  /** Für /api/health/watcher: false, wenn seit vier Takten kein Abruf mehr durchging (z.B. Passwort abgelaufen) */
+  healthy(now = Date.now()): boolean {
+    return !this.deps.accounts.length || now - this.lastOk < 4 * this.intervalMin * 60_000
   }
 
   stop(): void {
@@ -70,6 +79,7 @@ export class Watcher {
     if (this.busy) return []
     this.busy = true
     const fresh: NakModule[] = []
+    let failed = false
     try {
       const state = await readJson<SeenState>(this.file, { salt: randomBytes(16).toString('hex'), accounts: {} })
       // Was ein Account schon gemeldet hat, meldet ein zweiter nicht nochmal
@@ -83,6 +93,7 @@ export class Watcher {
           modules = await this.deps.fetch(account, sessionDir)
         } catch (e) {
           this.deps.log(`Watcher ${account.id}: ${(e as Error).message}`)
+          failed = true
           continue
         }
         const baseline = !(account.id in state.accounts)
@@ -109,6 +120,7 @@ export class Watcher {
       // Erst merken, dann melden: sonst käme bei voller Platte in jedem Durchlauf dieselbe Nachricht
       await writeJson(this.file, state)
       await this.deps.releases?.save()
+      if (!failed) this.lastOk = Date.now()
       for (const m of fresh) {
         const sent = await this.deps.notify({ type: 'new-ticket', module_nr: m.module_nr, title: m.title })
         this.deps.log(`Neue Note in ${m.module_nr}: ${sent} Benachrichtigung(en) verschickt.`)

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { Writable } from 'node:stream'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { buildApp } from '../src/app.ts'
+import { type AppDeps, buildApp } from '../src/app.ts'
 import type { Config } from '../src/config.ts'
 import { Lane } from '../src/nak.ts'
 import { Push } from '../src/push.ts'
@@ -17,7 +17,7 @@ import { Watcher } from '../src/watcher.ts'
 const tmp = () => mkdtemp(path.join(os.tmpdir(), 'drittversuch-sec-'))
 const headers = { 'x-drittversuch-code': 'geheim' }
 
-async function setup(hops = 1) {
+async function setup(hops = 1, deps: AppDeps = {}) {
   process.env.LOG_LEVEL = 'silent'
   const dataDir = await tmp()
   const push = new Push(dataDir, 'mailto:test@example.org', async () => {})
@@ -27,7 +27,7 @@ async function setup(hops = 1) {
     nakBin: fileURLToPath(new URL('../dev/fake-nak.mjs', import.meta.url)), inviteCode: 'geheim', adminToken: 'admin',
     watchIntervalMin: 15, accounts: [], testUsers: new Set(), vapidSubject: 'mailto:test@example.org', trustProxy: hops, zenturie: '',
   }
-  return { app: await buildApp(config, push), dataDir }
+  return { app: await buildApp(config, push, deps), dataDir }
 }
 
 test('Falsche Codes: Sperre über alle Routen, auch für den richtigen Code, aber nur für diese Adresse', async () => {
@@ -220,4 +220,23 @@ test('Echtes Protokoll enthält weder Ablage-ID noch Code', async () => {
   } finally {
     child.kill()
   }
+})
+
+test('Watcher-Health: schlägt Abruf über vier Takte fehl, meldet der Endpoint 503', async () => {
+  const dataDir = await tmp()
+  let fail = false
+  const watcher = new Watcher({
+    dataDir, accounts: [{ id: 'o', user: 'u', pass: 'p' }], log: () => {}, notify: async () => 0,
+    fetch: async () => { if (fail) throw new Error('login'); return [] },
+  })
+  await watcher.tick()
+  assert.ok(watcher.healthy(Date.now() + 59 * 60_000))
+  fail = true
+  await watcher.tick()
+  assert.ok(!watcher.healthy(Date.now() + 61 * 60_000))
+  fail = false
+  await watcher.tick()
+  assert.ok(watcher.healthy(Date.now() + 59 * 60_000))
+  const { app } = await setup(1, { watcherHealthy: () => false })
+  assert.equal((await app.inject({ method: 'GET', url: '/api/health/watcher' })).statusCode, 503)
 })

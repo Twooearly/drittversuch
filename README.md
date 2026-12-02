@@ -29,7 +29,8 @@ Rubbel-Fortschritt synchronisiert.
   - **Relay** (`POST /api/grades`): Die App schickt den Login mit, der Server ruft die Noten ab und gibt sie zurück.
     Der Sitzungsordner wird direkt danach gelöscht, Inhalte werden nicht protokolliert.
   - **Watcher**: fragt mit dem Login des Betreibers alle 15 Minuten ab und verschickt bei einer neuen Note einen Web Push
-    an alle Geräte, die dieses Modul belegen.
+    an alle Geräte, die dieses Modul belegen. `GET /api/health/watcher` antwortet mit `503`, wenn seit vier Takten
+    (Standard: 1 Stunde) kein Abruf durchging, z.B. nach einem Passwortwechsel. Den Endpoint in einen Uptime-Monitor hängen.
 
 ### Was der Server speichert (`/data`)
 

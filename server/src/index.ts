@@ -21,7 +21,7 @@ await deletions.init()
 const releases = new Releases(config.dataDir)
 await releases.init()
 
-const app = await buildApp(config, push, { vaults, deletions, releases })
+const app = await buildApp(config, push, { vaults, deletions, releases, watcherHealthy: () => watcher.healthy() })
 
 const watcher = new Watcher({
   dataDir: config.dataDir,

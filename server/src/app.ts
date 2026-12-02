@@ -29,6 +29,7 @@ export interface AppDeps {
   releases?: Releases
   members?: Members
   counts?: Counts
+  watcherHealthy?: () => boolean
 }
 
 export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): Promise<FastifyInstance> {
@@ -248,6 +249,11 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
   })
 
   app.get('/api/health', async () => ({ ok: true }))
+  // Für einen Uptime-Monitor: 503, wenn der Watcher keine Noten mehr abrufen kann
+  app.get('/api/health/watcher', async (_req, reply) => {
+    const ok = deps.watcherHealthy?.() ?? true
+    return reply.code(ok ? 200 : 503).send({ ok })
+  })
 
   if (existsSync(config.webDir)) {
     await app.register(fastifyStatic, {

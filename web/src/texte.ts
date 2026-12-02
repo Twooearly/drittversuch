@@ -292,7 +292,7 @@ export const T = {
     push: {
       titel: 'Benachrichtigungen',
       gesperrt: 'Nur als installierte App möglich',
-      text: 'Meldung, sobald ein neues Los da ist.',
+      text: 'Meldung, sobald ein neues Los da ist. Bei Wahlmodulen kann sie ausbleiben, das Los kommt dann beim nächsten Aktualisieren.',
       testKnopf: 'Test-Benachrichtigung schicken',
       testGesendet: (fuer: string, wo: string) =>
         `Ist unterwegs und sollte in ein paar Sekunden da sein. Nichts gekommen? Dann sind Mitteilungen für ${fuer} im System ausgeschaltet: ${wo}`,
