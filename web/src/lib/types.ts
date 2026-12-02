@@ -49,7 +49,6 @@ export interface Ticket {
   /** Vorher geschätzte Note; '' = übersprungen. Wird nur einmal gesetzt. */
   guess?: string
   /** Roulette mit ✓/✗-Note: gesetzte Farbe. Bestanden trifft sie, durchgefallen die andere. Wird nur einmal gesetzt. */
-  bet?: 'rot' | 'schwarz'
 }
 
 export interface Creds {

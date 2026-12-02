@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { EyeIcon, EyeOffIcon, GearIcon, RefreshIcon } from '../components/icons'
 import { PULL_THRESHOLD, usePullToRefresh } from '../components/usePullToRefresh'
 import { ERROR_TEXT } from '../lib/api'
-import { guessResult, tierOf } from '../lib/grades'
+import { average, guessResult, tierOf } from '../lib/grades'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported, type PushResult } from '../lib/push'
 import { update, useStore } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
@@ -102,6 +102,7 @@ export function Home() {
   const [note, setNote] = useState('')
   const open = stackOrder(tickets)
   const done = tickets.filter((t) => t.done && !t.demo).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0))
+  const schnitt = average(done)
   const hidden = !!settings.hideGrades
 
   const refresh = async () => {
@@ -187,7 +188,10 @@ export function Home() {
 
       {done.length > 0 && (
         <section class="mt-8">
-          <h2 class="section-title">{T.start.sammlung}</h2>
+          <h2 class="section-title flex items-baseline justify-between">
+            {T.start.sammlung}
+            {!hidden && schnitt !== null && <span class="text-sm">{T.start.schnitt(schnitt.toFixed(2).replace('.', ','))}</span>}
+          </h2>
           <ul class="panel divide-y divide-base-300 p-0">
             {done.map((t) => (
               <li key={t.id}>

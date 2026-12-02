@@ -139,12 +139,7 @@ export function TicketScreen({ id }: { id: string }) {
           ) : ticket.kind === 'slot' ? (
             <SlotMachine ticket={ticket} onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })} onWin={win} />
           ) : ticket.kind === 'roulette' ? (
-            <Roulette
-              ticket={ticket}
-              onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })}
-              onBet={(bet) => updateTicket(ticket.id, { bet })}
-              onWin={win}
-            />
+<Roulette ticket={ticket} onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })} onWin={win} />
           ) : (
             <GridTicket ticket={ticket} onProgress={(revealed) => saveProgress(ticket.id, { revealed })} onWin={win} />
           )}

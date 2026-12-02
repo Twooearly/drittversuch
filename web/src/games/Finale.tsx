@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { Count } from '../lib/api'
 import { average, guessResult, tierOf } from '../lib/grades'
+import { rng } from '../lib/rng'
 import { getState } from '../lib/store'
 import { calm } from '../lib/transition'
 import type { Ticket, Tier } from '../lib/types'
@@ -14,11 +15,10 @@ const GOLD = ['#f6c41c', '#fff3a6', '#e0a800', '#ffffff', '#ffd400']
 
 const HEAD: Record<Tier, string> = T.ergebnis.titel
 
+/** Ein Spruch zur Note, fest je Los (gleich beim Wiederöffnen, verschieden zwischen Leuten) */
 function subline(t: Ticket, tier: Tier): string {
-  if (tier === 'jackpot') return T.ergebnis.jackpot
-  if (tier === 'win') return T.ergebnis.win
-  if (tier === 'small') return T.ergebnis.small
-  return t.attempt >= 2 ? T.ergebnis.nieteSpaeter : T.ergebnis.nieteErster
+  const pool = T.ergebnis.sprueche[t.label] ?? T.ergebnis.sprueche[tier === 'niete' ? '✗' : '✓']
+  return rng(t.seed + 31).pick(pool)
 }
 
 const fmt = (x: number) => x.toFixed(2).replace('.', ',')
@@ -38,13 +38,11 @@ function Schnitt({ from, to }: { from: number | null; to: number }) {
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
   }, [from, to])
-  const better = from !== null && to < from
+  // Grün besser, rot schlechter: nur die Farbe der Zahl
+  const trend = from === null || Math.abs(to - from) < 0.005 ? '' : to < from ? 'trend-up' : 'trend-down'
   return (
     <p class="mt-1 text-sm font-bold">
-      {from === null ? T.ergebnis.schnittErster : T.ergebnis.schnitt}: <span class="font-mono text-base">{fmt(shown)}</span>
-      {from !== null && Math.abs(to - from) >= 0.005 && (
-        <span class={better ? 'trend-up' : 'trend-down'}> {better ? `▼ ${T.ergebnis.besser}` : `▲ ${T.ergebnis.schlechter}`}</span>
-      )}
+      {from === null ? T.ergebnis.schnittErster : T.ergebnis.schnitt}: <span class={`font-mono text-base ${trend}`}>{fmt(shown)}</span>
     </p>
   )
 }

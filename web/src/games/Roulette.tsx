@@ -10,7 +10,6 @@ import { BALL, CONE, type Color, DIAMOND_R, DIAMONDS, type Frame, GRADE_POCKETS,
 interface Props {
   ticket: Ticket
   onProgress: (spinsDone: number) => void
-  onBet: (bet: Color) => void
   onWin: () => void
 }
 
@@ -28,17 +27,16 @@ function wedge(i: number): string {
 }
 
 /** Noten-Roulette: wischen, bis die Kugel nicht auf der grünen III liegt. Wie oft, steht im Los fest. */
-export function Roulette({ ticket, onProgress, onBet, onWin }: Props) {
+export function Roulette({ ticket, onProgress, onWin }: Props) {
   const numeric = (SCALE as readonly string[]).includes(ticket.label)
   const passed = !isFailed(ticket.value, ticket.status)
   const spins = useRef(ticket.pullsDone)
   const finished = () => spins.current >= ticket.pulls.length
-  const [bet, setBet] = useState(ticket.bet)
   const [spinning, setSpinning] = useState(false)
   const [won, setWon] = useState(finished)
   const [winner, setWinner] = useState(-1)
   const [message, setMessage] = useState(() =>
-    !numeric && !ticket.bet ? T.roulette.setzen : ticket.pullsDone ? T.roulette.null[0] : numeric ? T.roulette.start : T.roulette.gesetzt(ticket.bet === 'rot' ? T.roulette.rot : T.roulette.schwarz),
+    ticket.pullsDone ? T.roulette.null[0] : T.roulette.start,
   )
   const wheelEl = useRef<SVGGElement>(null)
   const ballEl = useRef<SVGCircleElement>(null)
@@ -46,9 +44,9 @@ export function Roulette({ ticket, onProgress, onBet, onWin }: Props) {
   const raf = useRef(0)
   const timers = useRef<number[]>([])
 
-  /** Fächer, die beim Dreh Nummer `spin` passen: III, die Note oder die Farbe (gesetzt bei bestanden, sonst die andere) */
-  const fits = (spin: number, b = bet) => {
-    const color: Color | null = numeric || !b ? null : passed ? b : b === 'rot' ? 'schwarz' : 'rot'
+  /** Fächer, die beim Dreh Nummer `spin` passen: III, die Note oder die Farbe (rot = bestanden, schwarz = durch) */
+  const fits = (spin: number) => {
+    const color: Color | null = numeric ? null : passed ? 'rot' : 'schwarz'
     return fittingPockets(spin < ticket.pulls.length - 1, ticket.label, color)
   }
 
@@ -86,7 +84,7 @@ export function Roulette({ ticket, onProgress, onBet, onWin }: Props) {
   }, [ticket.id])
 
   function spin(power: number): void {
-    if (spinning || finished() || (!numeric && !bet)) return
+    if (spinning || finished()) return
     const index = spins.current
     const last = index === ticket.pulls.length - 1
     const seed = Math.floor(Math.random() * 2 ** 32)
@@ -141,13 +139,6 @@ export function Roulette({ ticket, onProgress, onBet, onWin }: Props) {
     raf.current = requestAnimationFrame(frame)
   }
 
-  const choose = (b: Color) => {
-    setBet(b)
-    onBet(b)
-    sfx.pop()
-    setMessage(T.roulette.gesetzt(b === 'rot' ? T.roulette.rot : T.roulette.schwarz))
-  }
-
   // Wischen in jede Richtung: Tempo ist die Kraft; Antippen dreht mittelstark
   const drag = useRef<{ x: number; y: number; t: number } | null>(null)
   const onDown = (e: PointerEvent) => {
@@ -172,7 +163,7 @@ export function Roulette({ ticket, onProgress, onBet, onWin }: Props) {
           role="button"
           tabIndex={0}
           aria-label={T.roulette.kessel}
-          aria-disabled={spinning || won || (!numeric && !bet)}
+          aria-disabled={spinning || won}
           onPointerDown={onDown}
           onPointerUp={onUp}
           onPointerCancel={() => (drag.current = null)}
@@ -243,16 +234,6 @@ export function Roulette({ ticket, onProgress, onBet, onWin }: Props) {
           <circle ref={ballEl} r="3.6" fill="url(#rl-ball)" />
         </svg>
       </div>
-      {!numeric && !bet && (
-        <div class="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" class="bet-chip bet-rot font-display" onClick={() => choose('rot')}>
-            {T.roulette.rot}
-          </button>
-          <button type="button" class="bet-chip bet-schwarz font-display" onClick={() => choose('schwarz')}>
-            {T.roulette.schwarz}
-          </button>
-        </div>
-      )}
       <p class="mt-3 min-h-6 text-center text-sm font-bold" aria-live="polite">
         {message}
       </p>

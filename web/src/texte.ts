@@ -38,6 +38,7 @@ export const T = {
     leerText: 'Sobald eine neue Note im CIS steht, bekommst du hier dein Rubbellos. Zum Nachsehen runterziehen.',
 
     sammlung: 'Sammlung',
+    schnitt: (s: string) => `Schnitt ${s}`,
     /** Zeichen 🎯 in der Sammlung: Note vorher richtig geschätzt */
     getroffen: 'Richtig geschätzt',
     noteVerdeckt: '?',
@@ -132,15 +133,10 @@ export const T = {
   /** Noten-Roulette */
   roulette: {
     start: 'Wisch über den Kessel!',
-    /** Bei ✓/✗-Losen vor dem ersten Dreh */
-    setzen: 'Worauf setzt du?',
-    rot: 'Rot',
-    schwarz: 'Schwarz',
-    gesetzt: (farbe: string) => `Du hast auf ${farbe} gesetzt. Wisch über den Kessel!`,
     /** Kugel liegt auf der grünen III (zufällig einer) */
     null: ['III – Drittversuch! Nochmal drehen.', 'Grüne III! Nochmal.', 'Die III. Noch eine Runde!'],
     anleitungNoten: 'Wo die Kugel liegen bleibt, steht deine Note.',
-    anleitungFarbe: 'Bestanden: Die Kugel trifft deine Farbe. Durchgefallen: die andere.',
+    anleitungFarbe: 'Rot heißt bestanden, Schwarz heißt durchgefallen.',
     drehe: (n: number) => `Drehungen bisher: ${n}`,
     /** Screenreader */
     kessel: 'Kessel drehen',
@@ -151,7 +147,7 @@ export const T = {
     frage: 'Was schätzt du?',
     text: 'Tipp deine Note, bevor du sie siehst.',
     bestanden: '✓ Bestanden',
-    durch: '✗ Durch',
+    durchgefallen: '✗ Durchgefallen',
     weissNicht: 'Keine Ahnung',
     /** Screenreader */
     fenster: 'Note schätzen',
@@ -165,19 +161,28 @@ export const T = {
       small: 'BESTANDEN!',
       niete: 'NIETE',
     },
-    jackpot: 'Besser wird’s nicht.',
-    win: 'Kann sich sehen lassen.',
-    small: 'Bestanden ist bestanden.',
-    nieteErster: 'Nächstes Los im 2. Versuch.',
-    nieteSpaeter: 'Dieses Los war’s leider nicht.',
+    /** Sprüche je Note; jedes Los zieht einen davon */
+    sprueche: {
+      '1,0': ['Besser wird’s nicht.', 'Volle Punktzahl. Einfach stark.', 'Eine glatte Eins. Rahmen kaufen!', 'Mehr geht nicht. Wirklich nicht.'],
+      '1,3': ['Fast perfekt, und fast zählt hier.', 'Eins Komma drei, ganz vorne dabei.', 'Da hat jemand gelernt.', 'Knapp an der Eins vorbei, mitten ins Glück.'],
+      '1,7': ['Sehr gut gemacht.', 'Immer noch eine Eins vor dem Komma.', 'Da kann man nicht meckern.', 'Starkes Los!'],
+      '2,0': ['Eine runde Zwei. Solide.', 'Gut ist gut.', 'Glatt durchgezogen.', 'Die Zwei steht dir.'],
+      '2,3': ['Kann sich sehen lassen.', 'Gutes Mittelfeld, gute Laune.', 'Ordentlich abgeliefert.', 'Da steht eine Zwei vorne. Passt.'],
+      '2,7': ['Zwei ist Zwei.', 'Gerade noch gut, und gut ist gut.', 'Wer zählt schon Nachkommastellen?', 'Durchaus vorzeigbar.'],
+      '3,0': ['Befriedigend. Das Wort sagt alles.', 'Eine Drei, mitten ins Ziel.', 'Bestanden mit Luft nach oben.', 'Solides Handwerk.'],
+      '3,3': ['Bestanden ist bestanden.', 'Credits sind Credits.', 'Geschafft, und nur das zählt.', 'Abhaken und weiter.'],
+      '3,7': ['Drin ist drin.', 'Bestanden, Haken dran.', 'Nicht schön, aber selten.', 'Fragt in fünf Jahren keiner mehr.'],
+      '4,0': ['Vier gewinnt!', 'Punktlandung auf der Linie.', 'Knapper geht’s nicht. Bestanden!', 'Die schönste Vier der Welt.'],
+      '5,0': ['Dieses Los war’s leider nicht.', 'Niete. Kopf hoch, es gibt noch Lose.', 'Pech im Spiel …', 'Das Modul hat diesmal gewonnen.'],
+      '✓': ['Bestanden ist bestanden.', 'Haken dran!', 'Geschafft.', 'Durch, und zwar richtig herum.'],
+      '✗': ['Dieses Los war’s leider nicht.', 'Niete. Kopf hoch, es gibt noch Lose.', 'Pech im Spiel …', 'Das Modul hat diesmal gewonnen.'],
+    } as Record<string, string[]>,
     versuch: (n: number) => `${n}. Versuch`,
     credits: (n: string | number) => `${n} Credits`,
     knopf: 'Ab in die Sammlung',
     /** Schnitt vorher → nachher */
     schnitt: 'Dein Schnitt',
     schnittErster: 'Dein erster Schnitt',
-    besser: 'besser',
-    schlechter: 'schlechter',
     /** Schätzung */
     volltreffer: 'Volltreffer! Genau so geschätzt.',
     knapp: (tipp: string) => `Knapp: geschätzt ${tipp}.`,

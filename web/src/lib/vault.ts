@@ -125,7 +125,6 @@ export function mergeTicket(a: Ticket, b: Ticket): Ticket {
     createdAt: Math.min(a.createdAt, b.createdAt),
     backfill: a.backfill && b.backfill ? true : undefined,
     guess: a.guess ?? b.guess,
-    bet: a.bet ?? b.bet,
   }
 }
 
