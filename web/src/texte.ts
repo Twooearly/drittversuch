@@ -38,6 +38,8 @@ export const T = {
     leerText: 'Sobald eine neue Note im CIS steht, bekommst du hier dein Rubbellos. Zum Nachsehen runterziehen.',
 
     sammlung: 'Sammlung',
+    /** Zeichen 🎯 in der Sammlung: Note vorher richtig geschätzt */
+    getroffen: 'Richtig geschätzt',
     noteVerdeckt: '?',
     /** Screenreader */
     noteAusgeblendet: 'Note ausgeblendet',
@@ -93,10 +95,13 @@ export const T = {
     art: {
       grid3: '3 GEWINNT',
       slot: 'NOTEN-BANDIT',
+      coin: 'MÜNZWURF',
     },
     unterzeile: 'Drittversuch · Die Notenlotterie',
     modul: (nr: string) => `Modul ${nr}`,
     kleingedrucktes: 'Rechtsweg ausgeschlossen. Hilfe unter fckhsba.de',
+    /** Zenturie: wie viele mit dem Los schon gerubbelt haben */
+    zenturie: (offen: number, von: number) => `${offen} von ${von} aus deiner Zenturie haben ihr Los schon geöffnet`,
   },
 
   /** 3 Gewinnt */
@@ -124,6 +129,30 @@ export const T = {
     hebel: 'Hebel ziehen',
   },
 
+  /** Münzwurf: bestanden oder nicht */
+  muenze: {
+    start: 'Wisch die Münze nach oben!',
+    /** Nach einer Landung auf der Kante (zufällig einer) */
+    kante: ['Auf der Kante! Nochmal.', 'Steht. Auf der Kante. Nochmal!', 'Die dritte Seite … nochmal!'],
+    anleitung: 'Nach oben wischen oder antippen.',
+    wuerfe: (n: number) => `Würfe bisher: ${n}`,
+    kopf: 'BESTANDEN',
+    zahl: 'DURCH',
+    /** Screenreader */
+    werfen: 'Münze werfen',
+  },
+
+  /** Schätzfrage vor dem Los */
+  schaetzen: {
+    frage: 'Was schätzt du?',
+    text: 'Tipp deine Note, bevor du sie siehst.',
+    bestanden: 'Bestanden',
+    durch: 'Durchgefallen',
+    weissNicht: 'Keine Ahnung',
+    /** Screenreader */
+    fenster: 'Note schätzen',
+  },
+
   /** Ergebnis nach dem Rubbeln */
   ergebnis: {
     titel: {
@@ -140,6 +169,18 @@ export const T = {
     versuch: (n: number) => `${n}. Versuch`,
     credits: (n: string | number) => `${n} Credits`,
     knopf: 'Ab in die Sammlung',
+    /** Schnitt vorher → nachher */
+    schnitt: 'Dein Schnitt',
+    schnittErster: 'Dein erster Schnitt',
+    besser: 'besser',
+    schlechter: 'schlechter',
+    /** Schätzung */
+    volltreffer: 'Volltreffer! Genau so geschätzt.',
+    knapp: (tipp: string) => `Knapp: geschätzt ${tipp}.`,
+    daneben: (tipp: string) => `Geschätzt: ${tipp}.`,
+    trefferBilanz: (n: number, von: number) => `Treffer insgesamt: ${n} von ${von}`,
+    /** Zenturie: Platz beim Öffnen */
+    platz: (nr: number, von: number) => `Du bist Nr. ${nr} von ${von}, die ihr Los geöffnet haben.`,
     /** Screenreader */
     fenster: 'Dein Ergebnis',
   },

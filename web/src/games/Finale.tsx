@@ -1,5 +1,8 @@
-import { useEffect } from 'preact/hooks'
-import { tierOf } from '../lib/grades'
+import { useEffect, useState } from 'preact/hooks'
+import type { Count } from '../lib/api'
+import { average, guessResult, tierOf } from '../lib/grades'
+import { getState } from '../lib/store'
+import { calm } from '../lib/transition'
 import type { Ticket, Tier } from '../lib/types'
 import { sfx } from '../scratch/audio'
 import { buzz } from '../scratch/haptics'
@@ -18,8 +21,49 @@ function subline(t: Ticket, tier: Tier): string {
   return t.attempt >= 2 ? T.ergebnis.nieteSpaeter : T.ergebnis.nieteErster
 }
 
-export function Finale({ ticket, onClose }: { ticket: Ticket; onClose: () => void }) {
+const fmt = (x: number) => x.toFixed(2).replace('.', ',')
+
+/** Schnitt zählt von vorher nach nachher */
+function Schnitt({ from, to }: { from: number | null; to: number }) {
+  const [shown, setShown] = useState(from ?? to)
+  useEffect(() => {
+    if (from === null || calm) return setShown(to)
+    let raf = 0
+    const start = performance.now() + 700
+    const step = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - start) / 1200))
+      setShown(from + (to - from) * (1 - Math.pow(1 - p, 3)))
+      if (p < 1) raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [from, to])
+  const better = from !== null && to < from
+  return (
+    <p class="mt-1 text-sm font-bold">
+      {from === null ? T.ergebnis.schnittErster : T.ergebnis.schnitt}: <span class="font-mono text-base">{fmt(shown)}</span>
+      {from !== null && Math.abs(to - from) >= 0.005 && (
+        <span class={better ? 'trend-up' : 'trend-down'}> {better ? `▼ ${T.ergebnis.besser}` : `▲ ${T.ergebnis.schlechter}`}</span>
+      )}
+    </p>
+  )
+}
+
+export function Finale({ ticket, zenturie, onClose }: { ticket: Ticket; zenturie?: Count | null; onClose: () => void }) {
   const tier = tierOf(ticket.value, ticket.status)
+  const guessed = guessResult(ticket.guess, ticket.label)
+  // Nur was vor diesem Los schon aufgedeckt war: kein Vorgriff auf noch verdeckte Noten
+  const [stats] = useState(() => {
+    const done = getState().tickets.filter((t) => t.done && !t.demo && t.id !== ticket.id && (t.doneAt ?? 0) <= (ticket.doneAt ?? Infinity))
+    const after = average([...done, ticket])
+    const tips = [...done, ticket].filter((t) => t.guess)
+    return {
+      before: average(done),
+      after,
+      hits: tips.filter((t) => guessResult(t.guess, t.label) === 'exact').length,
+      tips: tips.length,
+    }
+  })
 
   useEffect(() => {
     const timers: number[] = []
@@ -45,6 +89,12 @@ export function Finale({ ticket, onClose }: { ticket: Ticket; onClose: () => voi
       buzz(120)
       later(250, () => sfx.niete())
     }
+    if (guessed === 'exact') {
+      // Treffer bei einer Niete: 🎯 und Klang ja, Konfetti nein
+      if (tier !== 'niete') later(1700, () => fx.confetti(GOLD, 120))
+      later(1700, () => sfx.coin())
+      later(1900, () => sfx.coin())
+    }
     return () => {
       timers.forEach(clearTimeout)
       fx.clear()
@@ -58,6 +108,14 @@ export function Finale({ ticket, onClose }: { ticket: Ticket; onClose: () => voi
         <p class="finale-head font-display">{HEAD[tier]}</p>
         <div class="finale-grade font-display">{ticket.label}</div>
         <p class="mt-2 text-lg font-bold">{subline(ticket, tier)}</p>
+        {guessed && (
+          <p class={`mt-1 font-bold ${guessed === 'exact' ? 'finale-hit' : ''}`}>
+            {guessed === 'exact' ? `🎯 ${T.ergebnis.volltreffer}` : guessed === 'near' ? T.ergebnis.knapp(ticket.guess!) : T.ergebnis.daneben(ticket.guess!)}
+            {stats.tips > 1 && <span class="block text-xs opacity-75">{T.ergebnis.trefferBilanz(stats.hits, stats.tips)}</span>}
+          </p>
+        )}
+        {stats.after !== null && stats.after !== stats.before && <Schnitt from={stats.before} to={stats.after} />}
+        {zenturie && zenturie.rank > 0 && zenturie.got >= 2 && <p class="mt-1 text-sm opacity-90">{T.ergebnis.platz(zenturie.rank, zenturie.got)}</p>}
         <div class="finale-card">
           <p class="font-bold leading-snug">{ticket.title}</p>
           <p class="mt-1 text-sm opacity-80">

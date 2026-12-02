@@ -8,6 +8,7 @@ import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, ty
 import { type Config, isValidLogin, normalizeLogin } from './config.ts'
 import { NakError, type NakModule, fetchGrades, fetchZenturie } from './nak.ts'
 import type { Push } from './push.ts'
+import { COUNT_GROUP, COUNT_TOKEN, Counts } from './counts.ts'
 import { Members } from './members.ts'
 import { Releases } from './releases.ts'
 import { Deletions } from './deletion.ts'
@@ -27,6 +28,7 @@ export interface AppDeps {
   deletions?: Deletions
   releases?: Releases
   members?: Members
+  counts?: Counts
 }
 
 export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): Promise<FastifyInstance> {
@@ -37,6 +39,8 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
   if (!deps.releases) await releases.init()
   const members = deps.members ?? new Members(config.dataDir)
   if (!deps.members) await members.init()
+  const counts = deps.counts ?? new Counts(config.dataDir)
+  if (!deps.counts) await counts.init()
 
   const app = Fastify({
     trustProxy: trustHops(config.trustProxy),
@@ -208,6 +212,18 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     const request = await deletions.request(body.vaultId)
     if (!request) return reply.code(503).send({ error: 'full' })
     return { dueAt: request.dueAt }
+  })
+
+  // Zenturie-Zähler: wer ein Los zu einem Prüfungstermin hat und wer es schon geöffnet hat – anonym, ohne Noten
+  app.post('/api/zenturie', { preHandler: invited, config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const body = (req.body ?? {}) as { group?: unknown; token?: unknown; opened?: unknown }
+    const group = text(body.group, 64)
+    const token = text(body.token, 64)
+    if (!group || !token || !COUNT_GROUP.test(group) || !COUNT_TOKEN.test(token)) return reply.code(400).send({ error: 'input' })
+    const result = await counts.mark(group, token, body.opened === true)
+    if (!result) return reply.code(503).send({ error: 'full' })
+    reply.header('cache-control', 'no-store')
+    return result
   })
 
   // Selbsttest aus den Einstellungen: nur an das eigene Gerät

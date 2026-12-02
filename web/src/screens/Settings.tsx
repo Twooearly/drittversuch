@@ -2,7 +2,7 @@ import type { ComponentChildren, RefObject } from 'preact'
 import { useRef, useState } from 'preact/hooks'
 import { BackIcon } from '../components/icons'
 import { ERROR_TEXT, requestDeletion } from '../lib/api'
-import { SCALE } from '../lib/grades'
+import { SCALE, SYMBOL_FAIL, SYMBOL_PASS } from '../lib/grades'
 import { disablePush, enablePush, isIOS, isStandalone, pushProblem, pushSupported, testPush } from '../lib/push'
 import { addTickets, getState, update, useStore, wipe } from '../lib/store'
 import { endSession, forgetSynced, pushAll, syncErrorKind } from '../lib/sync'
@@ -175,7 +175,7 @@ export function Settings() {
             </select>
             <select class="select w-full" aria-label="Note" value={grade} onChange={(e) => setGrade(e.currentTarget.value)}>
               <option value="">Note: Zufall</option>
-              {SCALE.map((g) => (
+              {[...SCALE, SYMBOL_PASS, SYMBOL_FAIL].map((g) => (
                 <option key={g} value={g}>
                   {g}
                 </option>

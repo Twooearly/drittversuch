@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { EyeIcon, EyeOffIcon, GearIcon, RefreshIcon } from '../components/icons'
 import { PULL_THRESHOLD, usePullToRefresh } from '../components/usePullToRefresh'
 import { ERROR_TEXT } from '../lib/api'
-import { tierOf } from '../lib/grades'
+import { guessResult, tierOf } from '../lib/grades'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported, type PushResult } from '../lib/push'
 import { update, useStore } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
@@ -200,7 +200,10 @@ export function Home() {
                     <span class={`grade-chip grade-${tierOf(t.value, t.status)} font-display`}>{t.label}</span>
                   )}
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate font-bold">{t.title}</span>
+                    <span class="block truncate font-bold">
+                      {guessResult(t.guess, t.label) === 'exact' && <span title={T.start.getroffen} aria-label={T.start.getroffen}>🎯 </span>}
+                      {t.title}
+                    </span>
                     <span class="block text-xs opacity-70">
                       {t.moduleNr} · {when(t.doneAt)}
                     </span>

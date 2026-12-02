@@ -6,8 +6,13 @@
 Noten aus dem CIS der NORDAKADEMIE als Rubbellos. Sobald eine neue Note eingetragen ist, kommt eine Benachrichtigung –
 die Note selbst sieht man erst nach dem Freirubbeln.
 
-Zwei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten) und der
-**Noten-Bandit** (Hebel ziehen, bis drei Gleiche stehen).
+Drei Los-Arten: **3 gewinnt** (3x3, drei gleiche Noten), der **Noten-Bandit** (Hebel ziehen, bis drei Gleiche stehen)
+und der **Münzwurf** (nach oben wischen; die Münze landet oft auf der Kante, dann nochmal). Noten mit Zahl bekommen
+3 gewinnt oder den Banditen, Noten ohne Zahl (bestanden / nicht bestanden) den Münzwurf oder den Banditen mit ✓ und ✗.
+
+Vor dem ersten Rubbeln fragt das Los nach einer Schätzung; ein Volltreffer gibt Extra-Konfetti und ein 🎯 in der Sammlung.
+Das Ergebnis zeigt, wie sich der nach Credits gewichtete Schnitt ändert, und – bei frischen Noten – als wievielte Person
+der Zenturie man das Los geöffnet hat.
 
 Den Stapel blättert man durch Wischen nach oben und unten im Kreis durch (das vordere Los wandert hinten unter den Stapel) und öffnet das Los, das gerade vorn liegt.
 
@@ -34,6 +39,7 @@ Rubbel-Fortschritt synchronisiert.
 | `deletions.json` | Offene Löschanträge (Ablage-ID, Fälligkeit) und die IDs bereits gelöschter Ablagen |
 | `subscriptions.json` | Push-Adresse je Gerät und dessen noch nicht bestandene Modulnummern – keine Noten, keine Namen |
 | `seen.json` | Je Modul des Betreibers ein Hash der Note (zum Erkennen von Änderungen). Weil es nur wenige mögliche Noten gibt, lässt er sich zurückrechnen. |
+| `counts.json` | Zenturie-Zähler je Modul und Versuch: anonyme Kennungen (je Person und Modul ein anderer HMAC aus dem Sync-Schlüssel) für „hat das Los“ und „hat es geöffnet“, in Reihenfolge. Keine Noten. Nach 180 Tagen weg. |
 | `watch-owner/` | Aktive CIS-Sitzung des Betreibers – damit kommt man ins CIS |
 
 `/data` ist also so vertraulich wie der CIS-Login des Betreibers: nicht in ungeschützte Backups legen.

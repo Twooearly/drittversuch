@@ -1,16 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { SEAM, Unwrap } from '../components/Pack'
+import { CoinFlip } from '../games/CoinFlip'
 import { Finale } from '../games/Finale'
 import { GridTicket } from '../games/GridTicket'
+import { Guess } from '../games/Guess'
 import { SlotMachine } from '../games/SlotMachine'
 import { getState, saveProgress, update, updateTicket, useStore } from '../lib/store'
+import type { Count } from '../lib/api'
 import { isWrapped } from '../lib/tickets'
+import { count } from '../lib/zenturie'
 import { calm, go, takeMorph } from '../lib/transition'
 import type { Ticket } from '../lib/types'
 import { T } from '../texte'
 
 function alreadyWon(t: Ticket): boolean {
-  if (t.kind === 'slot') return t.pullsDone >= t.pulls.length
+  if (t.kind !== 'grid3') return t.pullsDone >= t.pulls.length
   return t.cells.filter((c, i) => c === t.label && t.revealed[i]).length >= 3
 }
 
@@ -51,6 +55,7 @@ export function TicketScreen({ id }: { id: string }) {
   // packed: noch in der Folie · emerging: gleitet gerade heraus · shown: normal
   const [stage, setStage] = useState<'packed' | 'emerging' | 'shown'>(() => (ticket && isWrapped(ticket) ? 'packed' : 'shown'))
   const [morphed] = useState(takeMorph)
+  const [zenturie, setZenturie] = useState<Count | null>(null)
 
   const article = useRef<HTMLElement>(null)
   const pack = useRef<DOMRect | null>(null)
@@ -69,15 +74,22 @@ export function TicketScreen({ id }: { id: string }) {
   useEffect(() => {
     if (!ticket) location.hash = '#/'
   }, [ticket])
+  useEffect(() => {
+    if (ticket) void count(ticket, ticket.done).then(setZenturie)
+  }, [id])
   // Gewonnen, aber vor dem Speichern geschlossen (oder auf zwei Geräten zusammen): jetzt abschließen
   useEffect(() => {
     if (finale && ticket && !ticket.done) updateTicket(ticket.id, { done: true, doneAt: Date.now() })
   }, [finale])
   if (!ticket) return null
 
+  // Nur vor dem ersten Rubbeln fragen; angefangene Lose (auch von vor der Schätzfrage) bleiben ohne
+  const askGuess = ticket.guess === undefined && !ticket.done && !ticket.revealed.some(Boolean) && ticket.pullsDone === 0
+
   const win = () => {
     updateTicket(ticket.id, { done: true, doneAt: Date.now() })
     setFinale(true)
+    void count(ticket, true).then((c) => c && setZenturie(c))
   }
 
   const unwrap = (box: DOMRect) => {
@@ -116,11 +128,18 @@ export function TicketScreen({ id }: { id: string }) {
             {ticket.demo ? ' · Probe-Los' : ''}
           </p>
           <p class="font-bold leading-tight">{ticket.title}</p>
+          {zenturie && zenturie.got >= 2 && !ticket.done && (
+            <p class="mt-1 text-xs font-bold opacity-80">{T.los.zenturie(zenturie.opened, zenturie.got)}</p>
+          )}
         </div>
 
         <div class="px-4 pb-2">
-          {ticket.kind === 'slot' ? (
+          {askGuess ? (
+            <Guess ticket={ticket} onGuess={(guess) => updateTicket(ticket.id, { guess })} />
+          ) : ticket.kind === 'slot' ? (
             <SlotMachine ticket={ticket} onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })} onWin={win} />
+          ) : ticket.kind === 'coin' ? (
+            <CoinFlip ticket={ticket} onProgress={(pullsDone) => saveProgress(ticket.id, { pullsDone })} onWin={win} />
           ) : (
             <GridTicket ticket={ticket} onProgress={(revealed) => saveProgress(ticket.id, { revealed })} onWin={win} />
           )}
@@ -133,7 +152,7 @@ export function TicketScreen({ id }: { id: string }) {
       </article>
 
       {stage !== 'shown' && <Unwrap ticket={ticket} morphed={morphed} onOpen={unwrap} onBack={() => go('#/')} />}
-      {finale && <Finale ticket={ticket} onClose={close} />}
+      {finale && <Finale ticket={ticket} zenturie={zenturie} onClose={close} />}
     </div>
   )
 }

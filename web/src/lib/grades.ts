@@ -67,3 +67,25 @@ export function newGrades(known: readonly string[], modules: readonly ApiModule[
   }
   return out
 }
+
+/** Nach Credits gewichteter Schnitt der bestandenen Noten; null, solange keine zählt (ohne Credits oder ohne Zahl zählt nichts) */
+export function average(tickets: readonly { value: number | null; status: string; credits: string }[]): number | null {
+  let sum = 0
+  let weight = 0
+  for (const t of tickets) {
+    const credits = Number(t.credits.replace(',', '.'))
+    if (t.value === null || isFailed(t.value, t.status) || !(credits > 0)) continue
+    sum += t.value * credits
+    weight += credits
+  }
+  return weight ? sum / weight : null
+}
+
+/** Schätzung gegen echte Note: genau, eine Stufe daneben oder daneben; null = nicht geschätzt */
+export function guessResult(guess: string | undefined, label: string): 'exact' | 'near' | 'off' | null {
+  if (!guess) return null
+  if (guess === label) return 'exact'
+  const a = SCALE.indexOf(guess as (typeof SCALE)[number])
+  const b = SCALE.indexOf(label as (typeof SCALE)[number])
+  return a >= 0 && b >= 0 && Math.abs(a - b) === 1 ? 'near' : 'off'
+}

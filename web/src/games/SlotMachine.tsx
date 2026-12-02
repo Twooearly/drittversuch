@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { SCALE } from '../lib/grades'
+import { SCALE, SYMBOL_FAIL, SYMBOL_PASS } from '../lib/grades'
 import type { Ticket } from '../lib/types'
 import { sfx } from '../scratch/audio'
 import { buzz } from '../scratch/haptics'
@@ -11,16 +11,18 @@ interface Props {
   onWin: () => void
 }
 
-/** Zufällige Note, die weder der Nachbarin davor noch der danach gleicht: nie zweimal dasselbe hintereinander */
-function other(before: string, after: string): string {
-  const pool = SCALE.filter((g) => g !== before && g !== after)
-  return pool[Math.floor(Math.random() * pool.length)]
+/** Zufälliges Feld, das weder dem davor noch dem danach gleicht; bei nur ✓ und ✗ geht das nicht immer, dann nur nicht wie davor */
+function other(pool: readonly string[], before: string, after: string): string {
+  const both = pool.filter((g) => g !== before && g !== after)
+  const options = both.length ? both : pool.filter((g) => g !== before)
+  return options[Math.floor(Math.random() * options.length)]
 }
 
 const LEVER_TRAVEL = 96
 
 /** Einarmiger Bandit: ziehen, bis drei Gleiche stehen. Die Ergebnisse stehen im Los fest. */
 export function SlotMachine({ ticket, onProgress, onWin }: Props) {
+  const pool: readonly string[] = (SCALE as readonly string[]).includes(ticket.label) ? SCALE : [SYMBOL_PASS, SYMBOL_FAIL]
   const reels = useRef<(HTMLDivElement | null)[]>([])
   const knob = useRef<HTMLButtonElement>(null)
   const pulls = useRef(ticket.pullsDone)
@@ -29,12 +31,16 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
   const [shake, setShake] = useState(false)
   const [won, setWon] = useState(false)
   const timers = useRef<number[]>([])
+  const raf = useRef(0)
 
   const showing = (): string[] => (pulls.current > 0 ? ticket.pulls[pulls.current - 1] : [T.bandit.walze, T.bandit.walze, T.bandit.walze])
 
   useEffect(() => {
     showing().forEach((label, i) => setStrip(i, [label]))
-    return () => timers.current.forEach(clearTimeout)
+    return () => {
+      timers.current.forEach(clearTimeout)
+      cancelAnimationFrame(raf.current)
+    }
   }, [ticket.id])
 
   function setStrip(i: number, labels: string[]): void {
@@ -63,14 +69,35 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
     sfx.lever()
     buzz(25)
 
-    const ticker = window.setInterval(() => sfx.tick(), 75)
     let stopped = 0
+    const running = [true, true, true]
+    const lastCell = [0, 0, 0]
+    let lastTick = 0
+    // Ein Klick je Feld, das an der Linie vorbeizieht: läuft nur noch die letzte Walze langsam, klickt es auch langsam
+    const listen = (now: number) => {
+      let crossed = false
+      reels.current.forEach((el, i) => {
+        if (!el || !running[i]) return
+        const cell = (el.firstElementChild as HTMLElement | null)?.offsetHeight
+        const t = getComputedStyle(el).transform
+        if (!cell || t === 'none') return
+        const at = Math.round(-new DOMMatrixReadOnly(t).m42 / cell)
+        if (at !== lastCell[i]) crossed = true
+        lastCell[i] = at
+      })
+      if (crossed && now - lastTick > 28) {
+        sfx.tick()
+        lastTick = now
+      }
+      raf.current = requestAnimationFrame(listen)
+    }
+    raf.current = requestAnimationFrame(listen)
 
     target.forEach((label, i) => {
       const el = reels.current[i]!
       const strip = [from[i]]
       const length = 17 + i * 8
-      for (let n = 0; n < length; n++) strip.push(other(strip[strip.length - 1], n === length - 1 ? label : ''))
+      for (let n = 0; n < length; n++) strip.push(other(pool, strip[strip.length - 1], n === length - 1 ? label : ''))
       // kurz vor dem Halt zieht die Hoffnung noch einmal vorbei – sofern sie nicht selbst das Ergebnis ist
       if (tense && i === 2 && target[0] !== label && strip[strip.length - 2] !== target[0]) strip[strip.length - 1] = target[0]
       strip.push(label)
@@ -82,18 +109,18 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
         { duration, easing: tense && i === 2 ? 'cubic-bezier(.1,.75,.12,1)' : 'cubic-bezier(.15,.7,.25,1)', fill: 'forwards' },
       )
       anim.onfinish = () => {
+        running[i] = false
         setStrip(i, [label])
         anim.cancel()
         sfx.thunk()
         buzz(18)
         el.parentElement?.animate([{ transform: 'translateY(5px)' }, { transform: 'translateY(0)' }], { duration: 160, easing: 'ease-out' })
         if (++stopped === 3) {
-          clearInterval(ticker)
+          cancelAnimationFrame(raf.current)
           finish(isLast)
         }
       }
     })
-    timers.current.push(ticker)
   }
 
   function finish(isLast: boolean): void {

@@ -94,6 +94,11 @@ export async function ticketIdentity(keys: VaultKeys, gradeKey: string): Promise
   return { seed, id: `t-${toHex(mac.slice(4, 14))}` }
 }
 
+/** Anonyme Kennung für den Zenturie-Zähler: je Person und Gruppe gleich, zwischen Gruppen nicht verknüpfbar */
+export async function countToken(keys: VaultKeys, group: string): Promise<string> {
+  return toHex(await hmac(keys.master, `drittversuch/zaehler|${group}`))
+}
+
 // ───────── Zusammenführen ─────────
 // Fortschritt kann nur wachsen (Felder werden frei, Lose werden fertig). Deshalb lässt sich jeder
 // Stand mit jedem anderen zusammenführen, egal in welcher Reihenfolge die Geräte synchronisieren.
@@ -119,6 +124,7 @@ export function mergeTicket(a: Ticket, b: Ticket): Ticket {
     doneAt: done ? minDefined(a.done ? a.doneAt : undefined, b.done ? b.doneAt : undefined) : undefined,
     createdAt: Math.min(a.createdAt, b.createdAt),
     backfill: a.backfill && b.backfill ? true : undefined,
+    guess: a.guess ?? b.guess,
   }
 }
 

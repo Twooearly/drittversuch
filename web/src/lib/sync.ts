@@ -4,6 +4,7 @@ import { disablePush, refreshSubscription } from './push'
 import { addTickets, getState, update, wipe } from './store'
 import { createTicket } from './tickets'
 import type { Creds } from './types'
+import { count } from './zenturie'
 import { type VaultKeys, type VaultPayload, deriveVault, mergeKnown, mergeTickets, open, samePayload, seal, ticketIdentity } from './vault'
 
 let running: Promise<number> | null = null
@@ -101,6 +102,8 @@ async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<numb
     known: [...(known ?? []), ...fresh.map(gradeKey)],
     ...(vault?.id !== keys.id ? { vault: keys, vaultRev: rev } : {}),
   })
+  // Zenturie-Zähler: „hat das Los“; nachgeholte zählen nicht (count prüft das)
+  for (const t of tickets) void count(t, false)
   if (moduleNrs.join() !== oldModules.join()) void refreshSubscription()
   return fresh.length
 }

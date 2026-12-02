@@ -35,6 +35,17 @@ export function fetchGrades(creds: Creds, code: string, endpoint?: string | null
   return call('/api/grades', code, { method: 'POST', body: JSON.stringify({ ...creds, endpoint: endpoint ?? undefined }) })
 }
 
+export interface Count {
+  got: number
+  opened: number
+  /** Platz beim Öffnen, 0 = noch nicht geöffnet */
+  rank: number
+}
+
+export function markCount(group: string, token: string, opened: boolean, code: string): Promise<Count> {
+  return call('/api/zenturie', code, { method: 'POST', body: JSON.stringify({ group, token, opened }) })
+}
+
 export function getConfig(): Promise<{ vapidPublicKey: string }> {
   return call('/api/config', '')
 }

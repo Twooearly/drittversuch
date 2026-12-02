@@ -25,7 +25,7 @@ const GRAB = 38
 const SLIP = 70
 
 /** Farbe des Loses, das im Riss hervorblitzt */
-const INSIDE: Record<TicketKind, string> = { grid3: '#ffd400', slot: '#ff8ad1' }
+const INSIDE: Record<TicketKind, string> = { grid3: '#ffd400', slot: '#ff8ad1', coin: '#7fd8ff' }
 
 /** Versatz der Zackenlinie auf Höhe y (0–1) in px */
 function zig(x: number): number {

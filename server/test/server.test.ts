@@ -444,3 +444,22 @@ test('Eine gescheiterte Löschung steht ohne Ablage-ID im Protokoll', async () =
   })
   assert.equal(log, 'Löschung fehlgeschlagen (EACCES)')
 })
+
+test('Zenturie-Zähler: je Person einmal, Platz beim Öffnen, Unsinn wird abgelehnt', async () => {
+  const { app } = await setup()
+  const headers = { 'x-drittversuch-code': 'geheim' }
+  const mark = (token: string, opened = false, group = 'I151|1') =>
+    app.inject({ method: 'POST', url: '/api/zenturie', headers, payload: { group, token, opened } })
+  const a = 'a'.repeat(64)
+  const b = 'b'.repeat(64)
+  assert.deepEqual((await mark(a)).json(), { got: 1, opened: 0, rank: 0 })
+  assert.deepEqual((await mark(a)).json(), { got: 1, opened: 0, rank: 0 })
+  assert.deepEqual((await mark(b, true)).json(), { got: 2, opened: 1, rank: 1 })
+  assert.deepEqual((await mark(a, true)).json(), { got: 2, opened: 2, rank: 2 })
+  assert.deepEqual((await mark(a, true)).json(), { got: 2, opened: 2, rank: 2 })
+  assert.deepEqual((await mark(a, false, 'I151|2')).json(), { got: 1, opened: 0, rank: 0 })
+  assert.equal((await mark('kurz')).statusCode, 400)
+  assert.equal((await mark(a, false, '__proto__')).statusCode, 400)
+  assert.equal((await app.inject({ method: 'POST', url: '/api/zenturie', payload: { group: 'I151|1', token: a } })).statusCode, 403)
+  await app.close()
+})

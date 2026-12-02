@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { SCALE, gradeKey, labelOf, newGrades, normalizeGrade, tierOf } from './grades'
+import { SCALE, average, gradeKey, guessResult, labelOf, newGrades, normalizeGrade, tierOf } from './grades'
 import { rng } from './rng'
-import { buildGrid3, buildPulls, createDemoTicket, createTicket, isWrapped, migrateTicket, openTicketFor, parseEntryDate, stackOrder } from './tickets'
+import { buildFlips, buildGrid3, buildPulls, buildSymbolPulls, createDemoTicket, createTicket, isWrapped, migrateTicket, openTicketFor, parseEntryDate, stackOrder } from './tickets'
 import type { ApiModule, Ticket } from './types'
 
 const count = (xs: string[], x: string) => xs.filter((c) => c === x).length
@@ -60,6 +60,21 @@ describe('Frühere Paar-Lose', () => {
 })
 
 describe('Bandit', () => {
+  it('mit ✓/✗: endet mit drei Gleichen, davor nie, nur Haken und Kreuz', () => {
+    for (const real of ['✓', '✗']) {
+      for (let seed = 1; seed <= 300; seed++) {
+        const pulls = buildSymbolPulls(real, rng(seed))
+        expect(pulls.length).toBeGreaterThanOrEqual(2)
+        expect(pulls.length).toBeLessThanOrEqual(5)
+        expect(pulls.at(-1)).toEqual([real, real, real])
+        for (const p of pulls.slice(0, -1)) {
+          expect(new Set(p).size).toBe(2)
+          expect(p.every((g) => g === '✓' || g === '✗')).toBe(true)
+        }
+      }
+    }
+  })
+
   it('endet nach 2–5 Zügen mit drei Gleichen, davor nie', () => {
     for (const real of SCALE) {
       for (let seed = 1; seed <= 300; seed++) {
@@ -114,12 +129,53 @@ describe('createTicket', () => {
     expect(a).toEqual(b)
   })
 
-  it('gibt Noten ohne Zahl ein 3x3-Los mit Symbol', () => {
+  it('gibt ✓/✗-Noten Münzwurf oder Bandit, nie das 3x3-Los', () => {
+    const kinds = new Set<string>()
     for (let seed = 1; seed < 50; seed++) {
       const t = createTicket(mod({ grade: 'bestanden', grade_value: null }), { seed })
-      expect(t.kind).toBe('grid3')
+      kinds.add(t.kind)
       expect(t.label).toBe('✓')
     }
+    expect([...kinds].sort()).toEqual(['coin', 'slot'])
+  })
+
+  it('Münzwurf: höchstens dreimal Kante, dann das Ergebnis; Kante kommt oft vor', () => {
+    let withEdge = 0
+    for (let seed = 1; seed <= 500; seed++) {
+      const flips = buildFlips(rng(seed))
+      expect(flips.length).toBeGreaterThanOrEqual(1)
+      expect(flips.length).toBeLessThanOrEqual(4)
+      expect(flips.at(-1)).toEqual(['ergebnis'])
+      if (flips.length > 1) withEdge++
+    }
+    expect(withEdge).toBeGreaterThan(180)
+    expect(withEdge).toBeLessThan(270)
+  })
+
+  it('gibt Zahl-Noten 3x3 oder Bandit, nie den Münzwurf', () => {
+    const kinds = new Set<string>()
+    for (let seed = 1; seed <= 200; seed++) kinds.add(createTicket(mod(), { seed }).kind)
+    expect([...kinds].sort()).toEqual(['grid3', 'slot'])
+  })
+})
+
+describe('Schnitt und Schätzung', () => {
+  const t = (value: number | null, credits: string, status = 'bestanden') => ({ value, credits, status })
+  it('gewichtet nach Credits und lässt Durchgefallene und Module ohne Credits weg', () => {
+    expect(average([])).toBeNull()
+    expect(average([t(1.0, '10'), t(2.0, '5')])).toBeCloseTo(4 / 3)
+    expect(average([t(1.0, '5'), t(5.0, '5', 'nicht bestanden'), t(3.0, ''), t(null, '5')])).toBe(1)
+    expect(average([t(2.0, '2,5')])).toBe(2)
+  })
+  it('wertet die Schätzung aus', () => {
+    expect(guessResult(undefined, '1,7')).toBeNull()
+    expect(guessResult('', '1,7')).toBeNull()
+    expect(guessResult('1,7', '1,7')).toBe('exact')
+    expect(guessResult('2,0', '1,7')).toBe('near')
+    expect(guessResult('1,3', '1,7')).toBe('near')
+    expect(guessResult('1,0', '1,7')).toBe('off')
+    expect(guessResult('✓', '✓')).toBe('exact')
+    expect(guessResult('✗', '✓')).toBe('off')
   })
 })
 
