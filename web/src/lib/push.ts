@@ -14,6 +14,10 @@ export function isIOS(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 }
 
+export function isAndroid(): boolean {
+  return /Android/.test(navigator.userAgent)
+}
+
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
   const pad = '='.repeat((4 - (base64url.length % 4)) % 4)
   const raw = atob((base64url + pad).replace(/-/g, '+').replace(/_/g, '/'))

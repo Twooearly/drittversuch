@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { ApiError, ERROR_TEXT, checkCode } from '../lib/api'
 import { CheckIcon, CopyIcon } from '../components/icons'
 import { LOGIN_EXAMPLE, isValidLogin, normalizeLogin } from '../lib/login'
-import { enablePush, isIOS, isStandalone, pushProblem, pushSupported } from '../lib/push'
+import { enablePush, isAndroid, isIOS, isStandalone, pushProblem, pushSupported } from '../lib/push'
 import { addTickets, getState, update } from '../lib/store'
 import { END_NOTICE, type EndReason, sync, syncErrorKind, takeCancelledDeletion } from '../lib/sync'
 import { createDemoTicket, stackOrder } from '../lib/tickets'
@@ -46,8 +46,10 @@ function CopyCode({ code }: { code: string }) {
 const ENDED_TEXT: Record<EndReason, string> = T.onboarding.beendet
 
 export function Onboarding() {
-  // Auf dem iPhone hat die installierte App einen eigenen Speicher: erst installieren, dann anmelden
-  const needsInstall = isIOS() && !isStandalone()
+  // Auf dem iPhone hat die installierte App einen eigenen Speicher: erst installieren, dann anmelden.
+  // Android teilt den Speicher mit dem Browser, bekommt den Hinweis aber auch
+  const android = isAndroid()
+  const needsInstall = (isIOS() || android) && !isStandalone()
   const [step, setStep] = useState<Step>(needsInstall ? 'install' : getState().code ? 'login' : 'code')
   const [code, setCode] = useState(getState().code)
   const [user, setUser] = useState('')
@@ -142,7 +144,7 @@ export function Onboarding() {
       )}
 
       <div class="panel">
-        {step === 'install' && (
+        {step === 'install' && !android && (
           <>
             <h2 class="font-display text-xl">{T.onboarding.installieren.titel}</h2>
             <p class="mt-2 text-sm">{T.onboarding.installieren.text}</p>
@@ -159,6 +161,35 @@ export function Onboarding() {
             )}
             <button type="button" class="btn btn-ghost btn-sm mt-4 w-full" onClick={() => setStep(code ? 'login' : 'code')}>
               {T.onboarding.installieren.ueberspringen}
+            </button>
+          </>
+        )}
+
+        {step === 'install' && android && (
+          <>
+            <h2 class="font-display text-xl">{T.onboarding.installieren.android.titel}</h2>
+            <p class="mt-2 text-sm">{T.onboarding.installieren.android.text}</p>
+            {canInstall ? (
+              <button
+                type="button"
+                class="btn btn-primary mt-4 w-full"
+                onClick={async () => {
+                  await installPrompt?.prompt()
+                  setCanInstall(false)
+                  setStep(code ? 'login' : 'code')
+                }}
+              >
+                {T.onboarding.installieren.android.knopf}
+              </button>
+            ) : (
+              <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm font-bold">
+                {T.onboarding.installieren.android.schritte.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ol>
+            )}
+            <button type="button" class="btn btn-ghost btn-sm mt-4 w-full" onClick={() => setStep(code ? 'login' : 'code')}>
+              {T.onboarding.installieren.android.ueberspringen}
             </button>
           </>
         )}

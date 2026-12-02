@@ -215,7 +215,7 @@ export const T = {
       gone: 'Deine Daten wurden wie beantragt vom Server gelöscht. Du kannst jederzeit neu anfangen.',
     },
 
-    /** Schritt 1, nur iPhone */
+    /** Schritt 1, nur iPhone und Android */
     installieren: {
       titel: 'Erst installieren',
       text: 'Damit dich Drittversuch benachrichtigen kann, muss die App auf deinem Home-Bildschirm liegen:',
@@ -226,6 +226,15 @@ export const T = {
       /** Screenreader */
       kopiert: 'Code kopiert',
       ueberspringen: 'Ohne Benachrichtigungen im Browser weitermachen',
+      /** Android: Benachrichtigungen gehen auch im Browser, die App ist nur bequemer */
+      android: {
+        titel: 'Als App installieren',
+        text: 'Als App liegt Drittversuch auf deinem Startbildschirm und öffnet sich ohne Browserleiste.',
+        knopf: 'Jetzt installieren',
+        /** Falls der Browser kein Installations-Fenster anbietet */
+        schritte: ['Oben rechts auf ⋮ tippen', '„App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen'],
+        ueberspringen: 'Im Browser weitermachen',
+      },
     },
 
     /** Schritt 2 */
