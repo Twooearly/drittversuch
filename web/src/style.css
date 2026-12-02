@@ -46,6 +46,8 @@
 
 html {
   background: #b80022;
+  /* nur am Wurzelelement wirkt es auf den Viewport – sonst lädt Chrome bei Runterziehen neu */
+  overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -59,7 +61,6 @@ body {
     radial-gradient(circle at 50% -10%, rgba(255, 212, 0, 0.35), transparent 55%),
     repeating-conic-gradient(from 0deg at 50% -10%, #e4002b 0deg 9deg, #d10026 9deg 18deg);
   background-attachment: fixed;
-  overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
