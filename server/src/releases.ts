@@ -22,9 +22,11 @@ function entryTime(text?: string): number | null {
  * bewertet). Alles andere wird weder gemeldet noch als veröffentlicht vermerkt.
  */
 export const announceable = (m: NakModule) => Boolean(m.module_nr && m.grade.trim() && !m.recognized && !/^TM\d+$/i.test(m.module_nr))
-const legacyKey = (m: NakModule) => `${m.module_nr}|${attemptOf(m)}`
-/** Ein Prüfungstermin; ohne ID wie früher Modul und Versuch */
-const keyOf = (m: NakModule) => (m.performance_id ? `p:${m.performance_id}` : legacyKey(m))
+/**
+ * Ein Prüfungstermin: Modul und Datum (die performance_id im CIS ist je Person). Ohne Datum wie früher Modul und Versuch.
+ * Ältere Einträge zählen nicht mehr: sie sind älter als RELEASE_MAX_AGE_DAYS.
+ */
+const keyOf = (m: NakModule) => `${m.module_nr}|${m.exam_date || attemptOf(m)}`
 
 /**
  * Welche Modul-Versuche schon Noten haben, und wer das zuerst gemeldet hat: der Watcher (Betreiber-Account)
@@ -42,16 +44,11 @@ export class Releases {
     this.known = await readJson<Record<string, Source>>(this.file, {})
   }
 
-  /** Auch unter dem früheren Schlüssel (vor performance_id) gemerkt? */
-  private before(m: NakModule): Source | undefined {
-    return this.known[keyOf(m)] ?? this.known[legacyKey(m)]
-  }
-
   /** Relay: gibt die Module zurück, die hier zum ersten Mal mit einer frischen Note auftauchen, und merkt sie sich */
   async fromLogin(modules: NakModule[], now = Date.now()): Promise<NakModule[]> {
     const fresh: NakModule[] = []
     for (const m of modules) {
-      if (!announceable(m) || this.before(m)) continue
+      if (!announceable(m) || keyOf(m) in this.known) continue
       const at = entryTime(m.entry_date)
       // Ohne Datum lässt sich alt und neu nicht trennen: lieber still bleiben
       if (at === null || now - at > RELEASE_MAX_AGE_DAYS * 86_400_000) continue
@@ -65,7 +62,7 @@ export class Releases {
   /** Watcher: merkt sich die Note und sagt, ob ein Login sie schon gemeldet hat (dann nicht noch einmal melden) */
   fromWatcher(m: NakModule, fresh: boolean): boolean {
     if (!announceable(m)) return false
-    const before = this.before(m)
+    const before = this.known[keyOf(m)]
     if (fresh || !before) this.known[keyOf(m)] = 'watcher'
     return fresh && before === 'relay'
   }

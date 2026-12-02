@@ -9,8 +9,8 @@ export interface NakModule {
   status: string
   credits?: string
   entry_date?: string
-  /** Der Prüfungstermin im CIS (Notenverteilung): gleich für alle, die ihn geschrieben haben */
-  performance_id?: string
+  /** Prüfungsdatum: zusammen mit der Modulnummer der Termin, gleich für alle, die ihn geschrieben haben */
+  exam_date?: string
   /** „*“ im CIS: anerkannt, nicht geschrieben */
   recognized?: boolean
 }
@@ -130,7 +130,7 @@ function pick(m: NakModule): NakModule {
     status: String(m.status ?? ''),
     credits: m.credits ? String(m.credits) : undefined,
     entry_date: m.entry_date ? String(m.entry_date) : undefined,
-    performance_id: m.performance_id ? String(m.performance_id) : undefined,
+    exam_date: m.exam_date ? String(m.exam_date) : undefined,
     recognized: m.recognized === true || undefined,
   }
 }

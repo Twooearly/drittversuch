@@ -301,18 +301,19 @@ test('Veröffentlicht heißt: dieser Prüfungstermin; Anerkennungen und Transfer
   const dataDir = await mkdtemp(path.join(os.tmpdir(), 'drittversuch-rel-'))
   const today = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
   const fresh = (nr: string, over: Partial<NakModule> = {}) => mod(nr, 'bestanden', { entry_date: today, ...over })
-  // Alter Stand vor performance_id: bleibt gültig
+  // Alter Eintrag vom ersten Termin verschluckt keinen Erstversuch am späteren Termin
   await writeFile(path.join(dataDir, 'released.json'), JSON.stringify({ 'A1|1': 'relay' }))
   const releases = new Releases(dataDir)
   await releases.init()
-  assert.deepEqual(await releases.fromLogin([fresh('A1', { performance_id: '7' })]), [])
+  assert.deepEqual((await releases.fromLogin([fresh('A1', { exam_date: '01.12.2026' })])).map((m) => m.module_nr), ['A1'])
   // Anerkannt und TM: nicht gemeldet, nicht gemerkt
-  assert.deepEqual(await releases.fromLogin([fresh('A2', { recognized: true }), fresh('TM1', { performance_id: '8' })]), [])
+  assert.deepEqual(await releases.fromLogin([fresh('A2', { recognized: true }), fresh('TM1', { exam_date: '01.12.2026' })]), [])
   // Die echte Klausur in A2 meldet sich danach trotzdem
-  assert.deepEqual((await releases.fromLogin([fresh('A2', { performance_id: '9' })])).map((m) => m.module_nr), ['A2'])
+  assert.deepEqual((await releases.fromLogin([fresh('A2', { exam_date: '01.12.2026' })])).map((m) => m.module_nr), ['A2'])
   // Zweiter Termin im selben Modul, auch mit gleicher Versuchszahl (andere Person): eigene Meldung
-  assert.deepEqual((await releases.fromLogin([fresh('A2', { performance_id: '10' })])).map((m) => m.module_nr), ['A2'])
-  assert.deepEqual(await releases.fromLogin([fresh('A2', { performance_id: '10', attempt: 2 })]), [])
+  assert.deepEqual((await releases.fromLogin([fresh('A2', { exam_date: '02.12.2026' })])).map((m) => m.module_nr), ['A2'])
+  // Derselbe Termin bei jemand anderem (anderer Versuch): nicht noch einmal
+  assert.deepEqual(await releases.fromLogin([fresh('A2', { exam_date: '02.12.2026', attempt: 2 })]), [])
 
   // Watcher: TM und Anerkennung lösen keine Meldung aus
   let modules = [mod('TM2', ''), mod('A3', '')]
