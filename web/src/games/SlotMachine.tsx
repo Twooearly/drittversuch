@@ -70,24 +70,21 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
     buzz(25)
 
     let stopped = 0
-    const running = [true, true, true]
-    const lastCell = [0, 0, 0]
+    let lastCell = 0
     let lastTick = 0
-    // Ein Klick je Feld, das an der Linie vorbeizieht: läuft nur noch die letzte Walze langsam, klickt es auch langsam
+    // Ein Klick je Feld der letzten Walze (sie läuft am längsten): mit allen drei Walzen wäre es ein Dauerton.
+    // Mindestabstand, damit die schnellen Felder am Anfang noch als einzelne Klicks hörbar sind.
     const listen = (now: number) => {
-      let crossed = false
-      reels.current.forEach((el, i) => {
-        if (!el || !running[i]) return
-        const cell = (el.firstElementChild as HTMLElement | null)?.offsetHeight
-        const t = getComputedStyle(el).transform
-        if (!cell || t === 'none') return
+      const el = reels.current[2]
+      const cell = (el?.firstElementChild as HTMLElement | null)?.offsetHeight
+      const t = el && getComputedStyle(el).transform
+      if (cell && t && t !== 'none') {
         const at = Math.round(-new DOMMatrixReadOnly(t).m42 / cell)
-        if (at !== lastCell[i]) crossed = true
-        lastCell[i] = at
-      })
-      if (crossed && now - lastTick > 28) {
-        sfx.tick()
-        lastTick = now
+        if (at !== lastCell && now - lastTick > 70) {
+          sfx.tick()
+          lastTick = now
+        }
+        lastCell = at
       }
       raf.current = requestAnimationFrame(listen)
     }
@@ -109,7 +106,6 @@ export function SlotMachine({ ticket, onProgress, onWin }: Props) {
         { duration, easing: tense && i === 2 ? 'cubic-bezier(.1,.75,.12,1)' : 'cubic-bezier(.15,.7,.25,1)', fill: 'forwards' },
       )
       anim.onfinish = () => {
-        running[i] = false
         setStrip(i, [label])
         anim.cancel()
         sfx.thunk()
