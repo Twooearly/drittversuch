@@ -190,7 +190,11 @@ export const T = {
     login: {
       /** Auch Screenreader am Eingabefeld */
       titel: 'CIS-Login',
-      text: 'Dein Login bleibt auf diesem Gerät. Der Drittversuch-Server reicht ihn nur zum Abruf ans CIS durch. Deine Lose werden nur verschlüsselt gespeichert, damit du sie auf jedem Gerät hast.',
+      punkte: [
+        'Dein Passwort wird nur auf diesem Gerät gespeichert, nie auf dem Server.',
+        'Der Server reicht deinen Login nur zum Abruf ans CIS durch. Deine Noten speichert er nicht lesbar.',
+        'Deine Lose liegen dort nur verschlüsselt, damit du sie auf jedem Gerät hast. Lesen kann sie nur, wer deinen Login kennt.',
+      ],
       passwort: 'Passwort',
       knopf: 'Anmelden',
       laedt: 'Das CIS braucht ein paar Sekunden …',

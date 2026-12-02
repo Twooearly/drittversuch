@@ -190,9 +190,11 @@ export function Onboarding() {
         {step === 'login' && (
           <form onSubmit={submitLogin}>
             <h2 class="font-display text-xl">{T.onboarding.login.titel}</h2>
-            <p class="mt-2 text-sm">
-              {T.onboarding.login.text}
-            </p>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">
+              {T.onboarding.login.punkte.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ul>
             <input
               class="input mt-4 w-full"
               value={user}
