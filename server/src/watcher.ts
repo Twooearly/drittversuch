@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { Account } from './config.ts'
 import type { NakModule } from './nak.ts'
 import type { PushPayload } from './push.ts'
+import { type Releases, attemptOf } from './releases.ts'
 import { readJson, writeJson } from './store.ts'
 
 interface SeenState {
@@ -18,13 +19,13 @@ export interface WatcherDeps {
   fetch: (account: Account, sessionDir: string) => Promise<NakModule[]>
   notify: (payload: PushPayload) => Promise<number>
   log: (message: string) => void
+  /** Gemeinsam mit dem Relay, damit eine Note nicht doppelt gemeldet wird */
+  releases?: Releases
 }
 
 function normalize(m: NakModule): string {
   const numeric = typeof m.grade_value === 'number' ? m.grade_value.toFixed(1) : m.grade.replace(/\(.*?\)/g, '').trim().toLowerCase()
-  // Wie attemptOf in der App
-  const attempt = m.attempt || Number(/\((\d+)\.\s*Versuch\)/.exec(m.grade)?.[1] ?? 1)
-  return `${numeric}|${attempt}`
+  return `${numeric}|${attemptOf(m)}`
 }
 
 export class Watcher {
@@ -94,14 +95,20 @@ export class Watcher {
           const key = `${m.module_nr}:${hash}`
           seen[key] = hash
           // Erster Lauf eines Accounts legt nur die Ausgangslage fest
-          if (baseline || everSeen.has(key)) continue
+          if (baseline || everSeen.has(key)) {
+            this.deps.releases?.fromWatcher(m, false)
+            continue
+          }
           everSeen.add(key)
+          // Schon über den Login eines anderen gemeldet
+          if (this.deps.releases?.fromWatcher(m, true)) continue
           fresh.push(m)
         }
         if (baseline) this.deps.log(`Watcher ${account.id}: Ausgangslage mit ${Object.keys(seen).length} Noten gespeichert.`)
       }
       // Erst merken, dann melden: sonst käme bei voller Platte in jedem Durchlauf dieselbe Nachricht
       await writeJson(this.file, state)
+      await this.deps.releases?.save()
       for (const m of fresh) {
         const sent = await this.deps.notify({ type: 'new-ticket', module_nr: m.module_nr, title: m.title })
         this.deps.log(`Neue Note in ${m.module_nr}: ${sent} Benachrichtigung(en) verschickt.`)

@@ -79,8 +79,8 @@ async function run(override?: Creds): Promise<number> {
 }
 
 async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<number> {
-  const { code } = getState()
-  const { modules, tester = false } = await fetchGrades(creds, code)
+  const { code, pushEndpoint } = getState()
+  const { modules, tester = false } = await fetchGrades(creds, code, pushEndpoint)
   // Erst jetzt steht fest, dass der Login stimmt – dann gehören auch die Schlüssel dazu
   const { known, modules: oldModules, vault } = getState()
   const moduleNrs = modules.map((m) => m.module_nr).sort()

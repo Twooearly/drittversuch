@@ -9,6 +9,7 @@ import { type Config, parseTestUsers } from '../src/config.ts'
 import type { NakModule } from '../src/nak.ts'
 import { DELETION_DAYS, Deletions } from '../src/deletion.ts'
 import { Push, type PushPayload, type Subscription } from '../src/push.ts'
+import { Releases } from '../src/releases.ts'
 import { Vaults } from '../src/vault.ts'
 import { Watcher } from '../src/watcher.ts'
 
@@ -247,6 +248,53 @@ test('Fixture-Wechsel über das echte Binary-Interface löst eine Meldung aus', 
   await watcher.tick()
   delete process.env.NAK_FAKE_FIXTURE
   assert.deepEqual(announced, ['Rechnernetze'])
+})
+
+test('Login meldet frische Noten an die anderen mit dem Modul: einmal, nicht sich selbst, keine alten, nicht doppelt mit dem Watcher', async () => {
+  const { app, sent, dataDir } = await setup()
+  const headers = { 'x-drittversuch-code': 'geheim' }
+  for (const [name, modules] of [['ich', ['W1', 'W2']], ['du', ['W1', 'W2', 'I101']], ['fremd', ['X9']]] as const)
+    await app.inject({ method: 'POST', url: '/api/subscribe', headers, payload: { subscription: sub(name), modules } })
+  const day = (offset: number) => new Date(Date.now() - offset * 86_400_000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  const fixture = path.join(dataDir, 'login.json')
+  process.env.NAK_FAKE_FIXTURE = fixture
+  const login = async (modules: Partial<NakModule>[]) => {
+    await writeFile(fixture, JSON.stringify({ overview: { modules } }))
+    const res = await app.inject({ method: 'POST', url: '/api/grades', headers, payload: { user: '444', pass: 'p', endpoint: sub('ich').endpoint } })
+    assert.equal(res.statusCode, 200)
+    await new Promise((r) => setTimeout(r, 50))
+  }
+  try {
+    await login([
+      { module_nr: 'W1', title: 'Wahl 1', grade: '2,0', attempt: 1, status: 'bestanden', entry_date: day(1) },
+      { module_nr: 'W2', title: 'Wahl 2', grade: '1,0', attempt: 1, status: 'bestanden', entry_date: day(30) },
+      { module_nr: 'I101', title: 'Ohne Datum', grade: '1,0', attempt: 1, status: 'bestanden' },
+      { module_nr: 'W3', title: 'Offen', grade: '', status: 'offen', entry_date: day(0) },
+    ])
+    assert.deepEqual(sent.map((s) => [s.sub.endpoint, s.payload.module_nr]), [['https://fcm.googleapis.com/du', 'W1']])
+    // Zweiter Login mit derselben Note (auch mit anderem Wert) meldet nichts mehr
+    await login([{ module_nr: 'W1', title: 'Wahl 1', grade: '3,0', attempt: 1, status: 'bestanden', entry_date: day(0) }])
+    assert.equal(sent.length, 1)
+  } finally {
+    delete process.env.NAK_FAKE_FIXTURE
+  }
+  await app.close()
+
+  // Watcher und Login teilen sich den Stand
+  const releases = new Releases(dataDir)
+  await releases.init()
+  let modules = [mod('W1', ''), mod('I1', '1,0')]
+  const announced: string[] = []
+  const watcher = new Watcher({ dataDir, accounts: [{ id: 'o', user: 'u', pass: 'p' }], fetch: async () => modules, notify: async (p) => (announced.push(p.module_nr), 1), log: () => {}, releases })
+  await watcher.tick()
+  modules = [mod('W1', '2,0'), mod('I1', '1,0')]
+  assert.deepEqual(await watcher.tick(), [])
+  assert.deepEqual(announced, [])
+  // Was der Watcher kennt (auch aus der Ausgangslage), meldet ein Login nicht
+  assert.deepEqual(await releases.fromLogin([mod('I1', '2,0', { entry_date: day(0) })]), [])
+  // Eine spätere Korrektur derselben Note meldet der Watcher wieder
+  modules = [mod('W1', '1,7'), mod('I1', '1,0')]
+  assert.deepEqual(await watcher.tick(), ['W1'])
 })
 
 test('Sync-Ablage: nur gültige IDs, rev schützt vor Überschreiben, Inhalt bleibt Chiffretext', async () => {

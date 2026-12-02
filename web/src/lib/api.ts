@@ -30,8 +30,9 @@ async function call<T>(path: string, code: string, init: RequestInit = {}): Prom
   throw new ApiError('cis')
 }
 
-export function fetchGrades(creds: Creds, code: string): Promise<{ modules: ApiModule[]; tester?: boolean }> {
-  return call('/api/grades', code, { method: 'POST', body: JSON.stringify(creds) })
+/** `endpoint`: eigenes Push-Gerät, damit eine Note, die man gerade selbst abholt, nicht auch noch als Push kommt */
+export function fetchGrades(creds: Creds, code: string, endpoint?: string | null): Promise<{ modules: ApiModule[]; tester?: boolean }> {
+  return call('/api/grades', code, { method: 'POST', body: JSON.stringify({ ...creds, endpoint: endpoint ?? undefined }) })
 }
 
 export function getConfig(): Promise<{ vapidPublicKey: string }> {

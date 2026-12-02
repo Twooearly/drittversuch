@@ -4,6 +4,7 @@ import { Deletions } from './deletion.ts'
 import { loadConfig } from './config.ts'
 import { fetchGrades, watcherLane } from './nak.ts'
 import { Push } from './push.ts'
+import { Releases } from './releases.ts'
 import { Vaults } from './vault.ts'
 import { Watcher } from './watcher.ts'
 
@@ -17,7 +18,10 @@ const vaults = new Vaults(config.dataDir)
 const deletions = new Deletions(config.dataDir, vaults)
 await deletions.init()
 
-const app = await buildApp(config, push, { vaults, deletions })
+const releases = new Releases(config.dataDir)
+await releases.init()
+
+const app = await buildApp(config, push, { vaults, deletions, releases })
 
 const watcher = new Watcher({
   dataDir: config.dataDir,
@@ -25,6 +29,7 @@ const watcher = new Watcher({
   fetch: (account, sessionDir) => fetchGrades(config.nakBin, account, sessionDir, watcherLane),
   notify: (payload) => push.notify(payload),
   log: (message) => app.log.info(message),
+  releases,
 })
 
 await app.listen({ port: config.port, host: config.host })

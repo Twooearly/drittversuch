@@ -8,6 +8,7 @@ import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, ty
 import { type Config, isValidLogin, normalizeLogin } from './config.ts'
 import { NakError, fetchGrades } from './nak.ts'
 import type { Push } from './push.ts'
+import { Releases } from './releases.ts'
 import { Deletions } from './deletion.ts'
 import { SECURITY_HEADERS, Throttle, ipKey, isPushEndpoint, maskIds, maskUrl, trustHops } from './security.ts'
 import { MAX_DATA, VAULT_ID, Vaults } from './vault.ts'
@@ -23,12 +24,15 @@ const text = (v: unknown, max: number): string | null => (typeof v === 'string' 
 export interface AppDeps {
   vaults?: Vaults
   deletions?: Deletions
+  releases?: Releases
 }
 
 export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): Promise<FastifyInstance> {
   const vaults = deps.vaults ?? new Vaults(config.dataDir)
   const deletions = deps.deletions ?? new Deletions(config.dataDir, vaults)
   if (!deps.deletions) await deletions.init()
+  const releases = deps.releases ?? new Releases(config.dataDir)
+  if (!deps.releases) await releases.init()
 
   const app = Fastify({
     trustProxy: trustHops(config.trustProxy),
@@ -97,6 +101,13 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     if (!('error' in result) || result.error !== 'login') failedLogins.refund(user)
     await rm(dir, { recursive: true, force: true })
     if ('error' in result) return reply.code({ login: 401, busy: 503, cis: 502 }[result.error]).send(result)
+    // Neue Noten aus diesem Login an alle anderen mit dem Modul melden; die Antwort wartet nicht darauf
+    const own = text(body.endpoint, 2000) ?? undefined
+    void releases
+      .fromLogin(result.modules)
+      .then((fresh) => Promise.all(fresh.map((m) => push.notify({ type: 'new-ticket', module_nr: m.module_nr, title: m.title }, false, own))))
+      .then((sent) => sent.length && req.log.info(`Neue Note über einen Login: ${sent.reduce((a, b) => a + b, 0)} Benachrichtigung(en) verschickt.`))
+      .catch((e: Error) => req.log.error(`Meldung über einen Login fehlgeschlagen (${e.name})`))
     reply.header('cache-control', 'no-store')
     // Erst nach erfolgreichem CIS-Login: so kann sich niemand als Testnutzer ausgeben
     return { ...result, tester: config.testUsers.has(user) }

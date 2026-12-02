@@ -105,10 +105,10 @@ export class Push {
     }
   }
 
-  /** Schickt an alle Geräte, die dieses Modul belegen. Gibt die Zahl der Zustellungen zurück. */
-  async notify(payload: PushPayload, toAll = false): Promise<number> {
+  /** Schickt an alle Geräte, die dieses Modul belegen (außer `except`). Gibt die Zahl der Zustellungen zurück. */
+  async notify(payload: PushPayload, toAll = false, except?: string): Promise<number> {
     const wanted = new Set(payload.module_nr.split(',').map((s) => s.trim()))
-    const targets = this.subs.filter((s) => toAll || s.modules.some((m) => m.split(',').some((part) => wanted.has(part.trim()))))
+    const targets = this.subs.filter((s) => s.endpoint !== except && (toAll || s.modules.some((m) => m.split(',').some((part) => wanted.has(part.trim())))))
     const body = JSON.stringify(payload)
     const gone: string[] = []
     let sent = 0
