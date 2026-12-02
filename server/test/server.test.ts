@@ -19,7 +19,7 @@ const mod = (nr: string, grade: string, over: Partial<NakModule> = {}): NakModul
   module_nr: nr, title: `Modul ${nr}`, grade, grade_value: grade ? Number(grade.replace(',', '.')) : null, attempt: 1, status: grade ? 'bestanden' : 'offen', ...over,
 })
 
-async function setup() {
+async function setup(over: Partial<Config> = {}) {
   const dataDir = await tmp()
   const sent: { sub: Subscription; payload: PushPayload }[] = []
   const push = new Push(dataDir, 'mailto:test@example.org', async (sub, payload) => {
@@ -29,7 +29,7 @@ async function setup() {
   await push.init()
   const config: Config = {
     port: 0, host: '127.0.0.1', dataDir, relayDir: path.join(dataDir, 'relay'), webDir: path.join(dataDir, 'none'), nakBin: fakeNak, inviteCode: 'geheim', adminToken: 'admin',
-    watchIntervalMin: 15, accounts: [], testUsers: parseTestUsers('222', '111@nordakademie.de'), vapidSubject: 'mailto:test@example.org', trustProxy: 1,
+    watchIntervalMin: 15, accounts: [], testUsers: parseTestUsers('222', '111@nordakademie.de'), vapidSubject: 'mailto:test@example.org', trustProxy: 1, zenturie: '', ...over,
   }
   process.env.LOG_LEVEL = 'silent'
   const vaults = new Vaults(dataDir)
@@ -295,6 +295,32 @@ test('Login meldet frische Noten an die anderen mit dem Modul: einmal, nicht sic
   // Eine spätere Korrektur derselben Note meldet der Watcher wieder
   modules = [mod('W1', '1,7'), mod('I1', '1,0')]
   assert.deepEqual(await watcher.tick(), ['W1'])
+})
+
+test('Zenturie: nur beim ersten Login geprüft, fremde Zenturie abgelehnt, gespeichert nur als Hash', async () => {
+  const { app, dataDir } = await setup({ zenturie: 'i23a' })
+  const fixture = path.join(dataDir, 'z.json')
+  process.env.NAK_FAKE_FIXTURE = fixture
+  const login = async (user: string, zenturie: string) => {
+    await writeFile(fixture, JSON.stringify({ zenturie, overview: { modules: [] } }))
+    return app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user, pass: 'p' } })
+  }
+  try {
+    assert.equal((await login('444', 'I23a')).statusCode, 200)
+    // Schon geprüft: kein zweiter Blick, auch wenn sich die Antwort ändert
+    assert.equal((await login('444', 'B24b')).statusCode, 200)
+    const other = await login('555', 'B24b')
+    assert.equal(other.statusCode, 403)
+    assert.deepEqual(other.json(), { error: 'zenturie' })
+    // Abgelehnt heißt nicht gemerkt
+    assert.equal((await login('555', 'B24b')).statusCode, 403)
+  } finally {
+    delete process.env.NAK_FAKE_FIXTURE
+  }
+  const stored = await readFile(path.join(dataDir, 'members.json'), 'utf8')
+  assert.equal(JSON.parse(stored).logins.length, 1)
+  assert.ok(!stored.includes('444'))
+  await app.close()
 })
 
 test('Sync-Ablage: nur gültige IDs, rev schützt vor Überschreiben, Inhalt bleibt Chiffretext', async () => {

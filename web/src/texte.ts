@@ -313,6 +313,7 @@ export const T = {
   fehler: {
     login: 'Benutzername oder Passwort stimmen nicht.',
     code: 'Der Einladungscode ist ungültig.',
+    zenturie: 'Dieser Drittversuch ist nur für eine andere Zenturie.',
     cis: 'Das CIS antwortet gerade nicht. Versuch es gleich nochmal.',
     rate: 'Zu viele Versuche. Warte kurz.',
     network: 'Keine Verbindung zum Drittversuch-Server.',

@@ -21,6 +21,8 @@ export interface Config {
   webDir: string
   nakBin: string
   inviteCode: string
+  /** Nur Logins aus dieser Zenturie (z.B. A25a); leer = keine Prüfung */
+  zenturie: string
   adminToken: string
   watchIntervalMin: number
   /** Watcher-Accounts. V1: nur der Betreiber; Helfer für Wahlmodule kämen hier dazu. */
@@ -66,6 +68,7 @@ export function loadConfig(): Config {
     webDir: path.resolve(env.WEB_DIR ?? path.join(here, '../../web/dist')),
     nakBin: env.NAK_BIN ?? 'nak',
     inviteCode,
+    zenturie: (env.ZENTURIE ?? '').trim(),
     adminToken: env.ADMIN_TOKEN ?? '',
     watchIntervalMin: Math.max(1, Number(env.WATCH_INTERVAL_MIN ?? 15)),
     accounts,

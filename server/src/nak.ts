@@ -56,16 +56,16 @@ export const relayLane = new Lane(3, 30)
 export const watcherLane = new Lane(1, 5)
 
 /**
- * Ruft die Leistungsübersicht über das nak-Binary ab. Der Prozess bekommt nur das Nötigste
+ * Führt ein nak-Werkzeug aus und gibt die JSON-Antwort zurück. Der Prozess bekommt nur das Nötigste
  * an Umgebung; NAK_READONLY sperrt jede Schreibaktion im CIS.
  */
-export function fetchGrades(nakBin: string, creds: { user: string; pass: string }, dataDir: string, lane: Lane = relayLane): Promise<NakModule[]> {
+function runNak(nakBin: string, tool: string, creds: { user: string; pass: string }, dataDir: string, lane: Lane): Promise<unknown> {
   return lane.run(
     () =>
-      new Promise<NakModule[]>((resolve, reject) => {
+      new Promise<unknown>((resolve, reject) => {
         execFile(
           nakBin,
-          ['tool', 'cis_grades'],
+          ['tool', tool],
           {
             timeout: TIMEOUT_MS,
             maxBuffer: 16 * 1024 * 1024,
@@ -91,10 +91,7 @@ export function fetchGrades(nakBin: string, creds: { user: string; pass: string 
               return
             }
             try {
-              const data = JSON.parse(stdout) as { overview?: { modules?: NakModule[] } }
-              const modules = data.overview?.modules
-              if (!Array.isArray(modules)) throw new Error('modules fehlt')
-              resolve(modules.map(pick))
+              resolve(JSON.parse(stdout))
             } catch {
               reject(new NakError('unavailable', 'Unerwartete Antwort von nak'))
             }
@@ -102,6 +99,20 @@ export function fetchGrades(nakBin: string, creds: { user: string; pass: string 
         )
       }),
   )
+}
+
+/** Ruft die Leistungsübersicht ab */
+export async function fetchGrades(nakBin: string, creds: { user: string; pass: string }, dataDir: string, lane: Lane = relayLane): Promise<NakModule[]> {
+  const modules = ((await runNak(nakBin, 'cis_grades', creds, dataDir, lane)) as { overview?: { modules?: NakModule[] } } | null)?.overview?.modules
+  if (!Array.isArray(modules)) throw new NakError('unavailable', 'Unerwartete Antwort von nak')
+  return modules.map(pick)
+}
+
+/** Zenturie aus „Wer bin ich“ (cis_status); nur dieses Feld wird übernommen. Im selben Ordner wie fetchGrades nutzt nak dessen Sitzung. */
+export async function fetchZenturie(nakBin: string, creds: { user: string; pass: string }, dataDir: string, lane: Lane = relayLane): Promise<string> {
+  const zenturie = ((await runNak(nakBin, 'cis_status', creds, dataDir, lane)) as { zenturie?: unknown } | null)?.zenturie
+  if (typeof zenturie !== 'string' || !zenturie.trim()) throw new NakError('unavailable', 'Zenturie fehlt in der Antwort von nak')
+  return zenturie.trim()
 }
 
 /** Nur die Felder, die die App braucht – der Rest verlässt den Server nicht. */

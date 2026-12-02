@@ -1,7 +1,7 @@
 import type { ApiModule, Creds } from './types'
 import { T } from '../texte'
 
-export type ApiErrorKind = 'login' | 'code' | 'cis' | 'rate' | 'network' | 'gone' | 'pending'
+export type ApiErrorKind = 'login' | 'code' | 'zenturie' | 'cis' | 'rate' | 'network' | 'gone' | 'pending'
 
 export class ApiError extends Error {
   kind: ApiErrorKind
@@ -25,7 +25,7 @@ async function call<T>(path: string, code: string, init: RequestInit = {}): Prom
   }
   if (res.ok) return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
   if (res.status === 401) throw new ApiError('login')
-  if (res.status === 403) throw new ApiError('code')
+  if (res.status === 403) throw new ApiError(((await res.json().catch(() => null)) as { error?: string } | null)?.error === 'zenturie' ? 'zenturie' : 'code')
   if (res.status === 429) throw new ApiError('rate')
   throw new ApiError('cis')
 }

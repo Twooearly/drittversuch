@@ -21,4 +21,6 @@ if (password && process.env.CIS_PASS !== password) {
   console.error('CIS login: login failed — wrong credentials?')
   process.exit(1)
 }
-process.stdout.write(text)
+// "Wer bin ich": Zenturie aus der Fixture, sonst I23a
+if (process.argv[3] === 'cis_status') process.stdout.write(JSON.stringify({ zenturie: JSON.parse(text).zenturie ?? 'I23a' }))
+else process.stdout.write(text)

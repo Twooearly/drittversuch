@@ -6,8 +6,9 @@ import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import { type Config, isValidLogin, normalizeLogin } from './config.ts'
-import { NakError, fetchGrades } from './nak.ts'
+import { NakError, type NakModule, fetchGrades, fetchZenturie } from './nak.ts'
 import type { Push } from './push.ts'
+import { Members } from './members.ts'
 import { Releases } from './releases.ts'
 import { Deletions } from './deletion.ts'
 import { SECURITY_HEADERS, Throttle, ipKey, isPushEndpoint, maskIds, maskUrl, trustHops } from './security.ts'
@@ -25,6 +26,7 @@ export interface AppDeps {
   vaults?: Vaults
   deletions?: Deletions
   releases?: Releases
+  members?: Members
 }
 
 export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): Promise<FastifyInstance> {
@@ -33,6 +35,8 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
   if (!deps.deletions) await deletions.init()
   const releases = deps.releases ?? new Releases(config.dataDir)
   if (!deps.releases) await releases.init()
+  const members = deps.members ?? new Members(config.dataDir)
+  if (!deps.members) await members.init()
 
   const app = Fastify({
     trustProxy: trustHops(config.trustProxy),
@@ -94,13 +98,20 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     await mkdir(config.relayDir, { recursive: true, mode: 0o700 })
     const dir = await mkdtemp(path.join(config.relayDir, 's-'))
     // Erst aufräumen, dann antworten: reply.send() im catch würde sonst vor dem Löschen rausgehen
-    const result = await fetchGrades(config.nakBin, { user, pass }, dir).then(
-      (modules) => ({ modules }),
-      (e: unknown) => ({ error: e instanceof NakError && e.kind === 'login' ? ('login' as const) : e instanceof NakError && e.kind === 'busy' ? ('busy' as const) : ('cis' as const) }),
-    )
+    const result = await fetchGrades(config.nakBin, { user, pass }, dir)
+      .then(async (modules): Promise<{ modules: NakModule[] } | { error: 'zenturie' }> => {
+        // Zenturie nur beim ersten Login eines Accounts prüfen, in derselben CIS-Sitzung
+        if (config.zenturie && !members.has(user)) {
+          const zenturie = await fetchZenturie(config.nakBin, { user, pass }, dir)
+          if (zenturie.toLowerCase() !== config.zenturie.toLowerCase()) return { error: 'zenturie' as const }
+          await members.add(user)
+        }
+        return { modules }
+      })
+      .catch((e: unknown) => ({ error: e instanceof NakError && e.kind === 'login' ? ('login' as const) : e instanceof NakError && e.kind === 'busy' ? ('busy' as const) : ('cis' as const) }))
     if (!('error' in result) || result.error !== 'login') failedLogins.refund(user)
     await rm(dir, { recursive: true, force: true })
-    if ('error' in result) return reply.code({ login: 401, busy: 503, cis: 502 }[result.error]).send(result)
+    if ('error' in result) return reply.code({ login: 401, zenturie: 403, busy: 503, cis: 502 }[result.error]).send(result)
     // Neue Noten aus diesem Login an alle anderen mit dem Modul melden; die Antwort wartet nicht darauf
     const own = text(body.endpoint, 2000) ?? undefined
     void releases

@@ -25,7 +25,7 @@ async function setup(hops = 1) {
   const config: Config = {
     port: 0, host: '127.0.0.1', dataDir, relayDir: path.join(dataDir, 'relay'), webDir: path.join(dataDir, 'none'),
     nakBin: fileURLToPath(new URL('../dev/fake-nak.mjs', import.meta.url)), inviteCode: 'geheim', adminToken: 'admin',
-    watchIntervalMin: 15, accounts: [], testUsers: new Set(), vapidSubject: 'mailto:test@example.org', trustProxy: hops,
+    watchIntervalMin: 15, accounts: [], testUsers: new Set(), vapidSubject: 'mailto:test@example.org', trustProxy: hops, zenturie: '',
   }
   return { app: await buildApp(config, push), dataDir }
 }
