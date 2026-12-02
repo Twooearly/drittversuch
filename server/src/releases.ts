@@ -3,7 +3,7 @@ import type { NakModule } from './nak.ts'
 import { readJson, writeJson } from './store.ts'
 
 /** Ältere Noten aus einem Login gelten als Altbestand, nicht als frisch veröffentlicht */
-export const RELEASE_MAX_AGE_DAYS = 7
+const RELEASE_MAX_AGE_DAYS = 7
 
 type Source = 'relay' | 'watcher'
 
