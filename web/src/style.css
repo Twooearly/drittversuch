@@ -976,3 +976,183 @@ select {
   }
 }
 
+
+/* ───────── Sammelheft (Beta) ───────── */
+
+.heft-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.9rem;
+}
+.heft-grid > li {
+  display: flex;
+}
+.heft-grid > li > * {
+  flex: 1;
+}
+/* Alle Plätze im Format der Packung (3:2), damit das Raster ruhig bleibt */
+.heft-card,
+.heft-slot {
+  display: flex;
+  aspect-ratio: 3 / 2;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 0.6rem;
+  text-align: center;
+}
+.heft-card {
+  box-shadow: 0 5px 0 #2a1a0a;
+}
+.heft-card:active {
+  transform: scale(0.97);
+}
+.heft-card .grade-chip {
+  width: 3.4rem;
+  height: 2.4rem;
+  font-size: 1.25rem;
+}
+.heft-card .heft-title {
+  -webkit-line-clamp: 2;
+}
+/* Anerkannt: kein Los, nur ein schlichtes Blatt */
+.heft-generic {
+  --t-main: #e9e4d8;
+}
+.heft-card .heft-anerkannt {
+  width: auto;
+  padding: 0 0.6rem;
+  font-size: 0.85rem;
+}
+.heft-slot {
+  border: 3px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 1.1rem;
+  color: rgba(255, 255, 255, 0.75);
+}
+.heft-title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.heft-pack {
+  display: flex;
+  align-items: center;
+}
+
+/* Umschlag des Sammelhefts: Lila wie das Banditen-Los, mit Goldrand innen */
+:root {
+  --heft-cover:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.1) 1px, transparent 1.5px) 0 0 / 9px 9px,
+    linear-gradient(160deg, #6a1a8f, #3a0852);
+}
+
+/* Blätter-Heft (Beta): Blätter liegen übereinander und drehen sich an der linken Kante (Bindung) um */
+.book-clip {
+  /* Hochkant: umgeblätterte Seiten liegen als Stapelkante links im Rand, der Rest ragt aus dem Bild */
+  margin: 0 -1rem;
+  padding: 0 1rem 0 1.6rem;
+  overflow-x: clip;
+}
+.book {
+  position: relative;
+  height: calc(100dvh - 9.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  perspective: 1800px;
+  touch-action: pan-y;
+  transition: transform 0.7s cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+/* Quer und auf dem Tablet: Doppelseite, die Bindung in der Mitte */
+.book-screen {
+  max-width: 64rem;
+}
+.book-screen .book-clip {
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.book-screen .book {
+  width: 50%;
+  margin-left: 50%;
+  perspective: 2600px;
+}
+.book-leaf {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.7s cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+/* Rückseite: gespiegelt, so liegen Rundung und Schatten nach dem Umblättern an der richtigen Kante */
+.book-face {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 1rem;
+  backface-visibility: hidden;
+  border: 3px solid #2a1a0a;
+  border-radius: 0.4rem 1.1rem 1.1rem 0.4rem;
+  box-shadow: inset 10px 0 12px -8px rgba(0, 0, 0, 0.5), 0 6px 0 #2a1a0a;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.08) 1px, transparent 1.5px) 0 0 / 9px 9px,
+    #8f001b;
+}
+.book-face.is-back {
+  transform: rotateY(180deg);
+}
+.book-face.is-blank {
+  background: #6e0015;
+}
+.is-cover .book-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #ffd400;
+  background: var(--heft-cover);
+  outline: 2px solid rgba(255, 212, 0, 0.55);
+  outline-offset: -12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .book-leaf {
+    transition: none;
+  }
+}
+
+/* Mini-Heft auf der Startseite: wächst beim Antippen zum Umschlag im Blätter-Heft */
+.heft-mini {
+  display: flex;
+  width: 11rem;
+  aspect-ratio: 3 / 4;
+  margin: 2rem auto 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  text-align: center;
+  color: #ffd400;
+  background: var(--heft-cover);
+  border: 3px solid #2a1a0a;
+  border-radius: 0.4rem 1.1rem 1.1rem 0.4rem;
+  box-shadow: inset 10px 0 12px -8px rgba(0, 0, 0, 0.5), 0 6px 0 #2a1a0a;
+  outline: 2px solid rgba(255, 212, 0, 0.55);
+  outline-offset: -9px;
+  transform: rotate(-3deg);
+  view-transition-name: heft;
+}
+.heft-mini .font-display:first-child {
+  font-size: 1.2rem;
+}
+.heft-mini:active {
+  transform: rotate(-3deg) scale(0.96);
+}
+::view-transition-group(heft) {
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.2, 1.15, 0.4, 1);
+}

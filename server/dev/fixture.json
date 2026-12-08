@@ -9,5 +9,6 @@
     ],
     "average": "1,7"
   },
-  "stats": {}
+  "stats": {},
+  "studienplan": { "modules": [{ "module_nr": "I101", "exam_semester": 1 }, { "module_nr": "I102", "exam_semester": 1 }, { "module_nr": "I151", "exam_semester": 2 }] }
 }

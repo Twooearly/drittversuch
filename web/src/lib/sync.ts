@@ -80,8 +80,9 @@ async function run(override?: Creds): Promise<number> {
 }
 
 async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<number> {
-  const { code, pushEndpoint } = getState()
-  const { modules, tester = false } = await fetchGrades(creds, code, pushEndpoint)
+  const { code, pushEndpoint, plan: oldPlan } = getState()
+  // Studienplan fürs Sammelheft nur einmal holen: er ändert sich kaum
+  const { modules, tester = false, plan } = await fetchGrades(creds, code, pushEndpoint, !oldPlan)
   // Erst jetzt steht fest, dass der Login stimmt – dann gehören auch die Schlüssel dazu
   const { known, modules: oldModules, vault } = getState()
   // Push nur für noch offene Module: wer bestanden hat, braucht keine Meldung zum nächsten Termin
@@ -101,6 +102,8 @@ async function collect(creds: Creds, keys: VaultKeys, rev: number): Promise<numb
     // Wer kein Testnutzer (mehr) ist, behält auch keine Probe-Lose
     ...(tester ? {} : { tickets: getState().tickets.filter((t) => !t.demo) }),
     modules: moduleNrs,
+    catalog: modules.map((m) => ({ nr: m.module_nr, title: m.title, recognized: m.recognized })),
+    ...(plan ? { plan } : {}),
     known: [...(known ?? []), ...fresh.map(gradeKey)],
     ...(vault?.id !== keys.id ? { vault: keys, vaultRev: rev } : {}),
   })

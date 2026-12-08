@@ -6,7 +6,7 @@ import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
 import { type Config, isValidLogin, normalizeLogin } from './config.ts'
-import { NakError, type NakModule, fetchGrades, fetchZenturie } from './nak.ts'
+import { NakError, type NakModule, fetchGrades, fetchPlan, fetchZenturie } from './nak.ts'
 import type { Push } from './push.ts'
 import { COUNT_GROUP, COUNT_TOKEN, Counts } from './counts.ts'
 import { Members } from './members.ts'
@@ -104,14 +104,17 @@ export async function buildApp(config: Config, push: Push, deps: AppDeps = {}): 
     const dir = await mkdtemp(path.join(config.relayDir, 's-'))
     // Erst aufräumen, dann antworten: reply.send() im catch würde sonst vor dem Löschen rausgehen
     const result = await fetchGrades(config.nakBin, { user, pass }, dir)
-      .then(async (modules): Promise<{ modules: NakModule[] } | { error: 'zenturie' }> => {
+      .then(async (modules): Promise<{ modules: NakModule[]; plan?: Record<string, number> } | { error: 'zenturie' }> => {
         // Zenturie nur beim ersten Login eines Accounts prüfen, in derselben CIS-Sitzung
         if (config.zenturie && !members.has(user)) {
           const zenturie = await fetchZenturie(config.nakBin, { user, pass }, dir)
           if (zenturie.toLowerCase() !== config.zenturie.toLowerCase()) return { error: 'zenturie' as const }
           await members.add(user)
         }
-        return { modules }
+        // Studienplan fürs Sammelheft nur auf Wunsch (ändert sich kaum); fehlt er, kommen die Noten trotzdem
+        if (body.plan !== true) return { modules }
+        const plan = await fetchPlan(config.nakBin, { user, pass }, dir).catch(() => undefined)
+        return { modules, plan }
       })
       .catch((e: unknown) => ({ error: e instanceof NakError && e.kind === 'login' ? ('login' as const) : e instanceof NakError && e.kind === 'busy' ? ('busy' as const) : ('cis' as const) }))
     if (!('error' in result) || result.error !== 'login') failedLogins.refund(user)

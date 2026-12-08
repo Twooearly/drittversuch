@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { useStore } from './lib/store'
+import { Book } from './screens/Book'
 import { Home } from './screens/Home'
 import { Onboarding } from './screens/Onboarding'
 import { Pending } from './screens/Pending'
@@ -37,5 +38,6 @@ export function App() {
   if (!onboarded) return <Onboarding />
   if (route === 'modul' && id) return <Pending key={id} moduleNr={id} />
   if (route === 'einstellungen') return <Settings />
+  if (route === 'heft') return <Book />
   return <Home />
 }

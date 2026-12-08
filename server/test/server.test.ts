@@ -55,6 +55,10 @@ test('Relay: liefert Noten, verlangt den Code und räumt den Sitzungsordner auf'
   for (const m of modules) assert.ok(Object.keys(m).every((k) => allowed.includes(k)))
   assert.ok(!ok.body.includes('Erika'), 'der Name aus der Übersicht verlässt den Server nicht')
 
+  assert.equal(ok.json().plan, undefined, 'Studienplan nur auf Wunsch')
+  const withPlan = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: '333', pass: 'p', plan: true } })
+  assert.deepEqual(withPlan.json().plan, { I101: 1, I102: 1, I151: 2 })
+
   const wrong = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: '333', pass: 'falsch' } })
   assert.equal(wrong.statusCode, 401)
   const down = await app.inject({ method: 'POST', url: '/api/grades', headers: { 'x-drittversuch-code': 'geheim' }, payload: { user: '333', pass: 'kaputt' } })

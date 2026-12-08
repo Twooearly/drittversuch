@@ -2,17 +2,16 @@ import { useEffect, useState } from 'preact/hooks'
 import { EyeIcon, EyeOffIcon, GearIcon, RefreshIcon } from '../components/icons'
 import { PULL_THRESHOLD, usePullToRefresh } from '../components/usePullToRefresh'
 import { ERROR_TEXT } from '../lib/api'
-import { average, guessResult, tierOf } from '../lib/grades'
+import { average } from '../lib/grades'
 import { enablePush, isIOS, isStandalone, pushProblem, pushSupported, type PushResult } from '../lib/push'
 import { update, useStore } from '../lib/store'
 import { sync, syncErrorKind } from '../lib/sync'
 import { stackOrder } from '../lib/tickets'
+import { Heft, filled } from '../components/Heft'
+import { heftPages } from '../lib/heft'
+import { go } from '../lib/transition'
 import { Stack } from '../components/Stack'
 import { T } from '../texte'
-
-function when(ts?: number): string {
-  return ts ? new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''
-}
 
 /** Das CIS lehnt den gespeicherten Login ab: neues Passwort eingeben, Sammlung und Lose bleiben erhalten */
 function ReLogin() {
@@ -97,7 +96,8 @@ function PushBanner() {
 }
 
 export function Home() {
-  const { tickets, settings } = useStore()
+  const { tickets, settings, tester, catalog, plan } = useStore()
+  const slots = heftPages(catalog, plan, tickets).flatMap((p) => p.slots)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const open = stackOrder(tickets)
@@ -186,38 +186,30 @@ export function Home() {
         </section>
       )}
 
-      {done.length > 0 && (
-        <section class="mt-8">
-          <h2 class="section-title flex items-baseline justify-between">
-            {T.start.sammlung}
-            {!hidden && schnitt !== null && <span class="text-sm">{T.start.schnitt(schnitt.toFixed(2).replace('.', ','))}</span>}
-          </h2>
-          <ul class="panel divide-y divide-base-300 p-0">
-            {done.map((t) => (
-              <li key={t.id}>
-                <a href={`#/los/${t.id}`} class="flex items-center gap-3 px-4 py-3">
-                  {hidden ? (
-                    <span class="grade-chip grade-hidden font-display" aria-label={T.start.noteAusgeblendet}>
-                      {T.start.noteVerdeckt}
-                    </span>
-                  ) : (
-                    <span class={`grade-chip grade-${tierOf(t.value, t.status)} font-display`}>{t.label}</span>
-                  )}
-                  <span class="min-w-0 flex-1">
-                    <span class="block truncate font-bold">
-                      {guessResult(t.guess, t.label) === 'exact' && <span title={T.start.getroffen} aria-label={T.start.getroffen}>🎯 </span>}
-                      {t.title}
-                    </span>
-                    <span class="block text-xs opacity-70">
-                      {t.moduleNr} · {when(t.doneAt)}
-                    </span>
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {done.length + open.length > 0 &&
+        // Beta: statt der Seiten nur ein großer Knopf zum Heft zum Durchblättern
+        (tester && settings.heft ? (
+          <a
+            href="#/heft"
+            class="heft-mini"
+            onClick={(e) => {
+              e.preventDefault()
+              go('#/heft')
+            }}
+          >
+            <span class="font-display text-xl leading-none">{T.heft.titel}</span>
+            <span class="mt-2 font-display text-lg">{T.heft.stand(filled(slots), slots.length)}</span>
+            {!hidden && schnitt !== null && <span class="text-xs font-bold">{T.start.schnitt(schnitt.toFixed(2).replace('.', ','))}</span>}
+          </a>
+        ) : (
+          <>
+            <h2 class="section-title mt-8 flex items-baseline justify-between">
+              {T.heft.titel}
+              {!hidden && schnitt !== null && <span class="text-sm">{T.start.schnitt(schnitt.toFixed(2).replace('.', ','))}</span>}
+            </h2>
+            <Heft />
+          </>
+        ))}
     </div>
   )
 }

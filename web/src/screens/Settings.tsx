@@ -160,7 +160,15 @@ export function Settings() {
         )}
       </section>
 
-      {/* Probe-Los: nur für Testnutzer */}
+      {/* Beta und Probe-Los: nur für Testnutzer */}
+      {tester && (
+        <section class="panel mt-4">
+          <label class="flex items-center justify-between gap-3">
+            <span class="font-bold">Blätter-Heft (Beta)</span>
+            <input type="checkbox" class="toggle toggle-primary" checked={!!settings.heft} onChange={(e) => update({ settings: { ...settings, heft: e.currentTarget.checked } })} />
+          </label>
+        </section>
+      )}
       {tester && (
         <section class="panel mt-4">
           <h2 class="font-display text-xl">Probe-Los</h2>

@@ -61,4 +61,6 @@ export interface Settings {
   haptics: boolean
   /** Noten in der Übersicht ausblenden (z.B. wenn jemand mitschaut) */
   hideGrades?: boolean
+  /** Beta für Testnutzer: Sammelheft statt Sammlung-Liste */
+  heft?: boolean
 }

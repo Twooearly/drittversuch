@@ -119,6 +119,15 @@ export async function fetchZenturie(nakBin: string, creds: { user: string; pass:
   return zenturie.trim()
 }
 
+/** Studienplan als Modulnummer → Prüfungssemester (fürs Sammelheft); Module ohne Semester fehlen */
+export async function fetchPlan(nakBin: string, creds: { user: string; pass: string }, dataDir: string, lane: Lane = relayLane): Promise<Record<string, number>> {
+  const modules = ((await runNak(nakBin, 'cis_studienplan', creds, dataDir, lane)) as { modules?: { module_nr?: unknown; exam_semester?: unknown }[] } | null)?.modules
+  if (!Array.isArray(modules)) throw new NakError('unavailable', 'Unerwartete Antwort von nak')
+  const plan: Record<string, number> = {}
+  for (const m of modules) if (typeof m.module_nr === 'string' && Number.isInteger(m.exam_semester)) plan[m.module_nr] = m.exam_semester as number
+  return plan
+}
+
 /** Nur die Felder, die die App braucht – der Rest verlässt den Server nicht. */
 function pick(m: NakModule): NakModule {
   return {

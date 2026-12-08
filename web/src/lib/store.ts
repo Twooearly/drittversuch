@@ -23,9 +23,19 @@ export interface State {
   loginFailed: boolean
   /** Darf sich Probe-Lose geben (sagt der Server bei jedem Abgleich) */
   tester: boolean
+  /** Alle Module aus der Leistungsübersicht, auch ohne Note (Plätze im Sammelheft) */
+  catalog: HeftModule[]
+  /** Studienplan: Modulnummer → Prüfungssemester; null = noch nicht geholt */
+  plan: Record<string, number> | null
 }
 
-const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint', 'vault', 'vaultRev', 'loginFailed', 'tester'] as const
+export interface HeftModule {
+  nr: string
+  title: string
+  recognized?: boolean
+}
+
+const PERSISTED = ['code', 'creds', 'known', 'modules', 'tickets', 'settings', 'onboarded', 'pushEndpoint', 'vault', 'vaultRev', 'loginFailed', 'tester', 'catalog', 'plan'] as const
 /** Name im Gerätespeicher; bleibt trotz Umbenennung, damit vorhandene Stände erhalten bleiben */
 const storageKey = (key: string) => `naklos:${key}`
 type PersistedKey = (typeof PERSISTED)[number]
@@ -44,6 +54,8 @@ let state: State = {
   vaultRev: 0,
   loginFailed: false,
   tester: false,
+  catalog: [],
+  plan: null,
 }
 
 const listeners = new Set<() => void>()
@@ -109,7 +121,7 @@ export async function wipe(): Promise<void> {
   } catch {
     /* nichts zu löschen */
   }
-  state = { ...state, creds: null, known: null, modules: [], tickets: [], onboarded: false, pushEndpoint: null, vault: null, vaultRev: 0, loginFailed: false, tester: false }
+  state = { ...state, creds: null, known: null, modules: [], tickets: [], onboarded: false, pushEndpoint: null, vault: null, vaultRev: 0, loginFailed: false, tester: false, catalog: [], plan: null }
   listeners.forEach((fn) => fn())
 }
 

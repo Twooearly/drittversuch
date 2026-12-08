@@ -23,4 +23,8 @@ if (password && process.env.CIS_PASS !== password) {
 }
 // "Wer bin ich": Zenturie aus der Fixture, sonst I23a
 if (process.argv[3] === 'cis_status') process.stdout.write(JSON.stringify({ zenturie: JSON.parse(text).zenturie ?? 'I23a' }))
-else process.stdout.write(text)
+// Studienplan: aus der Fixture, sonst jedes Modul ins 1. Semester
+else if (process.argv[3] === 'cis_studienplan') {
+  const f = JSON.parse(text)
+  process.stdout.write(JSON.stringify(f.studienplan ?? { modules: f.overview.modules.map((m) => ({ module_nr: m.module_nr, exam_semester: 1 })) }))
+} else process.stdout.write(text)

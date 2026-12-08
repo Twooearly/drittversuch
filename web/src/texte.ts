@@ -37,13 +37,28 @@ export const T = {
     leerTitel: 'Kein Los da',
     leerText: 'Sobald eine neue Note im CIS steht, bekommst du hier dein Rubbellos. Zum Nachsehen runterziehen.',
 
-    sammlung: 'Sammlung',
     schnitt: (s: string) => `Schnitt ${s}`,
-    /** Zeichen 🎯 in der Sammlung: Note vorher richtig geschätzt */
-    getroffen: 'Richtig geschätzt',
     noteVerdeckt: '?',
     /** Screenreader */
     noteAusgeblendet: 'Note ausgeblendet',
+  },
+
+  /** Sammelheft auf der Startseite: ein Platz je Modul, eine Seite je Semester */
+  heft: {
+    titel: 'Sammelheft',
+    semester: (n: number) => `${n}. Semester`,
+    weitere: 'Weitere Module',
+    /** Gefüllte Plätze einer Seite */
+    stand: (voll: number, alle: number) => `${voll}/${alle}`,
+    anerkannt: 'anerkannt',
+    /** Screenreader: leerer Platz */
+    offen: 'noch offen',
+    // Blätter-Heft (Beta)
+    blaettern: 'Zum Blättern wischen',
+    zurueck: 'Zurück zur Startseite',
+    zurueckBlaettern: 'Zurück',
+    weiter: 'Weiter',
+    seite: (i: number, n: number) => `${i} / ${n}`,
   },
 
   /** Startseite: das CIS lehnt das gespeicherte Passwort ab */
