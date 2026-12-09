@@ -49,7 +49,7 @@ export function unlockAudio(): void {
       const amp = 0.25 + 0.75 * Math.random() ** 2
       for (let n = 0; n < sr * 0.012; n++) {
         const x = n / sr
-        g[(at + n) % g.length] += amp * (Math.exp(-x / 0.0012) * Math.sin(2 * Math.PI * 2600 * x) + 0.6 * Math.exp(-x / 0.003) * Math.sin(2 * Math.PI * 1150 * x))
+        g[(at + n) % g.length] += amp * (Math.exp(-x / 0.0008) * Math.sin(2 * Math.PI * 4300 * x) + 0.4 * Math.exp(-x / 0.0015) * Math.sin(2 * Math.PI * 2500 * x))
       }
     }
     const peak = g.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
@@ -82,8 +82,8 @@ export function rollSound(speed: number): void {
   if (!ctx || !rollGain || !rollSrc) return
   const now = ctx.currentTime
   const s = Math.min(1, speed)
-  rollGain.gain.setTargetAtTime(enabled() ? s * 0.35 : 0, now, 0.04)
-  rollSrc.playbackRate.setTargetAtTime(0.45 + s * 0.85, now, 0.08)
+  rollGain.gain.setTargetAtTime(enabled() ? s * s * 0.1 : 0, now, 0.04)
+  rollSrc.playbackRate.setTargetAtTime(0.85 + s * 0.35, now, 0.08)
 }
 
 interface Tone {
