@@ -3,9 +3,9 @@ import type { HeftModule } from './store'
 import { openTicketFor } from './tickets'
 import type { Ticket } from './types'
 
-/** card: bestanden und gerubbelt · pack: Los wartet · recognized: anerkannt, ohne Los · empty: noch offen oder durchgefallen */
+/** card: bestanden und gerubbelt · pack: Los wartet · failed: durchgefallen, wird vom nächsten Versuch überklebt · recognized: anerkannt, ohne Los · empty: noch offen */
 export type Slot =
-  | { module: HeftModule; kind: 'card' | 'pack'; ticket: Ticket }
+  | { module: HeftModule; kind: 'card' | 'pack' | 'failed'; ticket: Ticket }
   | { module: HeftModule; kind: 'recognized' | 'empty' }
 
 /** Seite je Prüfungssemester; null = nicht im Studienplan (Transfer, Wahlpflicht, unbekannt), kommt ans Ende */
@@ -20,6 +20,8 @@ export function slotOf(module: HeftModule, tickets: readonly Ticket[]): Slot {
   if (passed) return { module, kind: 'card', ticket: passed }
   const open = openTicketFor(mine, module.nr)
   if (open) return { module, kind: 'pack', ticket: open }
+  const failed = mine.filter((t) => t.done).sort((a, b) => b.attempt - a.attempt)[0]
+  if (failed) return { module, kind: 'failed', ticket: failed }
   return { module, kind: module.recognized ? 'recognized' : 'empty' }
 }
 

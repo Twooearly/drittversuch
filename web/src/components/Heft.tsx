@@ -21,7 +21,7 @@ function Place({ slot, hidden }: { slot: Slot; hidden: boolean }) {
       </div>
     )
   }
-  const t = slot.kind === 'card' ? slot.ticket : null
+  const t = slot.kind === 'card' || slot.kind === 'failed' ? slot.ticket : null
   const chip = !t ? (
     <span class="grade-chip grade-hidden heft-anerkannt font-display">{T.heft.anerkannt}</span>
   ) : hidden ? (
@@ -35,6 +35,7 @@ function Place({ slot, hidden }: { slot: Slot; hidden: boolean }) {
     <>
       {chip}
       <p class="heft-title mt-1.5">{module.title}</p>
+      {t && t.attempt > 1 && <p class="heft-versuch">{T.los.packVersuch(t.attempt)}</p>}
     </>
   )
   return t ? (

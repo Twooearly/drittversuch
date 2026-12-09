@@ -1015,6 +1015,11 @@ select {
 .heft-card .heft-title {
   -webkit-line-clamp: 2;
 }
+.heft-versuch {
+  font-size: 0.65rem;
+  font-weight: 700;
+  opacity: 0.7;
+}
 /* Anerkannt: kein Los, nur ein schlichtes Blatt */
 .heft-generic {
   --t-main: #e9e4d8;
