@@ -6,7 +6,7 @@ let scratchGain: GainNode | null = null
 let scratchFilter: BiquadFilterNode | null = null
 let noise: AudioBuffer | null = null
 let rollGain: GainNode | null = null
-let rollFilters: BiquadFilterNode[] = []
+let rollSrc: AudioBufferSourceNode | null = null
 
 function enabled(): boolean {
   return getState().settings.sound
@@ -39,22 +39,28 @@ export function unlockAudio(): void {
     src.connect(scratchFilter).connect(scratchGain).connect(master)
     src.start()
 
-    // Rollende Kugel auf der Holzbahn: gleichmäßiges, leicht tonales Surren aus zwei Resonanzen, tiefer je langsamer
-    const roll = ctx.createBufferSource()
-    roll.buffer = noise
-    roll.loop = true
+    // Rollende Kugel: dichte Folge winziger, unregelmäßiger Anschläge auf dem Holz (kein Rauschen, das klingt nach Wind).
+    // Die Abspielrate folgt dem Tempo: schneller = dichter und heller.
+    const sr = ctx.sampleRate
+    const grains = ctx.createBuffer(1, sr * 2, sr)
+    const g = grains.getChannelData(0)
+    for (let e = 0; e < 1200; e++) {
+      const at = Math.floor(Math.random() * g.length)
+      const amp = 0.25 + 0.75 * Math.random() ** 2
+      for (let n = 0; n < sr * 0.012; n++) {
+        const x = n / sr
+        g[(at + n) % g.length] += amp * (Math.exp(-x / 0.0012) * Math.sin(2 * Math.PI * 2600 * x) + 0.6 * Math.exp(-x / 0.003) * Math.sin(2 * Math.PI * 1150 * x))
+      }
+    }
+    const peak = g.reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+    for (let i = 0; i < g.length; i++) g[i] /= peak
+    rollSrc = ctx.createBufferSource()
+    rollSrc.buffer = grains
+    rollSrc.loop = true
     rollGain = ctx.createGain()
     rollGain.gain.value = 0
-    rollFilters = [1, 2.3].map((k) => {
-      const f = ctx!.createBiquadFilter()
-      f.type = 'bandpass'
-      f.frequency.value = 400 * k
-      f.Q.value = 7
-      roll.connect(f).connect(rollGain!)
-      return f
-    })
-    rollGain.connect(master)
-    roll.start()
+    rollSrc.connect(rollGain).connect(master)
+    rollSrc.start()
   }
   if (ctx.state === 'suspended') void ctx.resume()
 }
@@ -73,11 +79,11 @@ export function scratchSound(speed: number): void {
 
 /** Rollende Kugel, 0–1 (Tempo am Boden); 0 = still oder in der Luft */
 export function rollSound(speed: number): void {
-  if (!ctx || !rollGain) return
+  if (!ctx || !rollGain || !rollSrc) return
   const now = ctx.currentTime
   const s = Math.min(1, speed)
-  rollGain.gain.setTargetAtTime(enabled() ? s * s * 3 : 0, now, 0.04)
-  rollFilters.forEach((f, i) => f.frequency.setTargetAtTime((220 + s * 700) * (i ? 2.3 : 1), now, 0.08))
+  rollGain.gain.setTargetAtTime(enabled() ? s * 0.35 : 0, now, 0.04)
+  rollSrc.playbackRate.setTargetAtTime(0.45 + s * 0.85, now, 0.08)
 }
 
 interface Tone {
