@@ -981,7 +981,7 @@ select {
 
 .heft-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.9rem;
 }
 .heft-grid > li {
@@ -1053,7 +1053,17 @@ select {
 }
 
 /* Blätter-Heft (Beta): Blätter liegen übereinander und drehen sich an der linken Kante (Bindung) um */
+/* Das Heft füllt genau den Bildschirm: nichts zum Scrollen daneben */
+.book-screen {
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+}
 .book-clip {
+  display: flex;
+  min-height: 0;
   /* Hochkant: umgeblätterte Seiten liegen als Stapelkante links im Rand, der Rest ragt aus dem Bild */
   margin: 0 -1rem;
   padding: 0 1rem 0 1.6rem;
@@ -1061,21 +1071,22 @@ select {
 }
 .book {
   position: relative;
-  height: calc(100dvh - 9.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  flex: 1;
   perspective: 1800px;
   touch-action: pan-y;
   transition: transform 0.7s cubic-bezier(0.3, 0.1, 0.2, 1);
 }
 /* Quer und auf dem Tablet: Doppelseite, die Bindung in der Mitte */
-.book-screen {
+.is-spread {
   max-width: 64rem;
 }
-.book-screen .book-clip {
+.is-spread .book-clip {
   margin: 0;
   padding: 0;
   overflow: visible;
 }
-.book-screen .book {
+.is-spread .book {
+  flex: none;
   width: 50%;
   margin-left: 50%;
   perspective: 2600px;
@@ -1093,6 +1104,8 @@ select {
   inset: 0;
   overflow-y: auto;
   padding: 1rem;
+  /* Sonst übernimmt Android in der scrollbaren Seite das seitliche Wischen selbst und bricht die Geste ab */
+  touch-action: pan-y;
   backface-visibility: hidden;
   border: 3px solid #2a1a0a;
   border-radius: 0.4rem 1.1rem 1.1rem 0.4rem;

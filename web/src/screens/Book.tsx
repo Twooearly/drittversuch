@@ -87,13 +87,15 @@ export function Book() {
     return () => removeEventListener('keydown', key)
   })
 
+  // Nur Blätter rund um die offene Seite füllen: alle Packungen auf einmal machen das Öffnen und Blättern zäh
+  const near = (i: number) => i >= at - 2 && i <= at + 1
   const right = sheets[at]?.front
   const left = sheets[at - 1]?.back
   // Zugeklappt liegt das Heft in der Mitte, aufgeschlagen rückt es nach rechts (Doppelseite)
   const shift = !wide ? 0 : at === 0 ? -50 : at === n ? 50 : 0
 
   return (
-    <div class={`screen ${wide ? 'book-screen' : ''}`}>
+    <div class={`screen book-screen ${wide ? 'is-spread' : ''}`}>
       <header class="flex items-center justify-between pb-3 text-white">
         <a
           href="#/"
@@ -111,7 +113,7 @@ export function Book() {
         <span class="w-10" />
       </header>
 
-      <div class="book-clip">
+      <div class="book-clip flex-1">
         <div
           class="book"
           style={{ transform: `translateX(${shift}%)` }}
@@ -133,10 +135,10 @@ export function Book() {
               <div key={i} class={`book-leaf ${i === 0 ? 'is-cover' : ''}`} style={{ zIndex: z, transform: turned ? 'rotateY(-180deg)' : 'none' }}>
                 {/* Der Umschlag wächst aus dem Mini-Heft auf der Startseite (und schrumpft zurück) */}
                 <div class="book-face" style={i === 0 && at === 0 ? { viewTransitionName: 'heft' } : undefined} aria-hidden={i !== at} inert={i !== at}>
-                  {sheet.front.node}
+                  {near(i) && sheet.front.node}
                 </div>
                 <div class={`book-face is-back ${sheet.back ? '' : 'is-blank'}`} aria-hidden={i !== at - 1} inert={i !== at - 1}>
-                  {sheet.back?.node}
+                  {near(i) && sheet.back?.node}
                 </div>
               </div>
             )
@@ -144,7 +146,7 @@ export function Book() {
         </div>
       </div>
 
-      <nav class="mt-4 flex items-center justify-between text-white">
+      <nav class="mt-3 flex items-center justify-between text-white">
         <button type="button" class="btn btn-sm" disabled={at === 0} onClick={() => turn(at - 1)}>
           ‹ {T.heft.zurueckBlaettern}
         </button>
