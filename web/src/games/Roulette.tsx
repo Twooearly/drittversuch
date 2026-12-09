@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { SCALE, isFailed } from '../lib/grades'
 import { calm } from '../lib/transition'
 import type { Ticket } from '../lib/types'
-import { scratchSound, sfx } from '../scratch/audio'
+import { rollSound, sfx } from '../scratch/audio'
 import { buzz } from '../scratch/haptics'
 import { T } from '../texte'
 import { BALL, CONE, type Color, DIAMOND_R, DIAMONDS, type Frame, GRADE_POCKETS, P, POCKETS, RING, WALL, colorOf, fittingPockets, restingPocket, simulateSpin, steer } from './rouletteWheel'
@@ -79,7 +79,7 @@ export function Roulette({ ticket, onProgress, onWin }: Props) {
     return () => {
       cancelAnimationFrame(raf.current)
       timers.current.forEach(clearTimeout)
-      scratchSound(0)
+      rollSound(0)
     }
   }, [ticket.id])
 
@@ -94,7 +94,7 @@ export function Roulette({ ticket, onProgress, onWin }: Props) {
     buzz(20)
 
     const done = () => {
-      scratchSound(0)
+      rollSound(0)
       spins.current++
       onProgress(spins.current)
       setSpinning(false)
@@ -127,10 +127,10 @@ export function Roulette({ ticket, onProgress, onWin }: Props) {
       const i = Math.min(run.frames.length - 1, Math.floor(t * run.fps))
       const f = run.frames[i]
       apply(f)
-      scratchSound(f.roll * 0.6)
+      rollSound(f.roll)
       for (; next < run.hits.length && run.hits[next].t <= t; next++) {
         const h = run.hits[next]
-        sfx.clack(h.kind === 'wand' ? h.v * 0.5 : h.v)
+        sfx.clack(h.kind === 'wand' ? 0.3 + h.v * 0.5 : 0.35 + h.v * 0.65)
         if (h.v > 0.3) buzz(h.kind === 'landung' ? 14 : 8)
       }
       if (i >= run.frames.length - 1) done()

@@ -1109,7 +1109,7 @@ select {
   transform-style: preserve-3d;
   transition: transform 0.7s cubic-bezier(0.3, 0.1, 0.2, 1);
 }
-/* Rückseite: gespiegelt, so liegen Rundung und Schatten nach dem Umblättern an der richtigen Kante */
+/* Vorderseite: Bindung links */
 .book-face {
   position: absolute;
   inset: 0;
@@ -1125,8 +1125,11 @@ select {
     radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.08) 1px, transparent 1.5px) 0 0 / 9px 9px,
     #8f001b;
 }
+/* Umgeblättert liegt die Bindung rechts: Rundung außen links, Falzschatten rechts */
 .book-face.is-back {
   transform: rotateY(180deg);
+  border-radius: 1.1rem 0.4rem 0.4rem 1.1rem;
+  box-shadow: inset -10px 0 12px -8px rgba(0, 0, 0, 0.5), 0 6px 0 #2a1a0a;
 }
 .book-face.is-blank {
   background: #6e0015;

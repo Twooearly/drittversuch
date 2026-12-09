@@ -5,6 +5,9 @@ let master: GainNode | null = null
 let scratchGain: GainNode | null = null
 let scratchFilter: BiquadFilterNode | null = null
 let noise: AudioBuffer | null = null
+let rollGain: GainNode | null = null
+let rollFilter: BiquadFilterNode | null = null
+let rattle: OscillatorNode | null = null
 
 function enabled(): boolean {
   return getState().settings.sound
@@ -36,6 +39,28 @@ export function unlockAudio(): void {
     scratchGain.gain.value = 0
     src.connect(scratchFilter).connect(scratchGain).connect(master)
     src.start()
+
+    // Rollende Kugel: dunkles Grollen, das im Takt der Umdrehung rattert (statt Zischen)
+    const roll = ctx.createBufferSource()
+    roll.buffer = noise
+    roll.loop = true
+    rollFilter = ctx.createBiquadFilter()
+    rollFilter.type = 'lowpass'
+    rollFilter.frequency.value = 500
+    rollFilter.Q.value = 4
+    const shake = ctx.createGain()
+    shake.gain.value = 0.55
+    rattle = ctx.createOscillator()
+    rattle.type = 'square'
+    rattle.frequency.value = 12
+    const depth = ctx.createGain()
+    depth.gain.value = 0.45
+    rattle.connect(depth).connect(shake.gain)
+    rollGain = ctx.createGain()
+    rollGain.gain.value = 0
+    roll.connect(rollFilter).connect(shake).connect(rollGain).connect(master)
+    roll.start()
+    rattle.start()
   }
   if (ctx.state === 'suspended') void ctx.resume()
 }
@@ -45,8 +70,21 @@ export function scratchSound(speed: number): void {
   if (!ctx || !scratchGain || !scratchFilter) return
   const now = ctx.currentTime
   const level = enabled() ? Math.min(1, speed / 1.6) * 0.22 : 0
+  scratchGain.gain.cancelScheduledValues(now)
   scratchGain.gain.setTargetAtTime(level, now, speed > 0 ? 0.015 : 0.05)
+  // Klingt von selbst aus, sobald keine Bewegung mehr gemeldet wird (Finger steht still)
+  if (level > 0) scratchGain.gain.setTargetAtTime(0, now + 0.06, 0.04)
   scratchFilter.frequency.setTargetAtTime(1900 + Math.min(1, speed / 2) * 3200, now, 0.03)
+}
+
+/** Rollende Kugel, 0–1 (Tempo am Boden); 0 = still oder in der Luft */
+export function rollSound(speed: number): void {
+  if (!ctx || !rollGain || !rollFilter || !rattle) return
+  const now = ctx.currentTime
+  const s = Math.min(1, speed)
+  rollGain.gain.setTargetAtTime(enabled() ? s * 0.5 : 0, now, s > 0 ? 0.03 : 0.02)
+  rollFilter.frequency.setTargetAtTime(260 + s * 900, now, 0.05)
+  rattle.frequency.setTargetAtTime(6 + s * 30, now, 0.05)
 }
 
 interface Tone {
@@ -139,8 +177,11 @@ export const sfx = {
   },
   /** Kugel schlägt an einen Steg zwischen zwei Fächern; v 0–1 */
   clack: (v: number) => {
-    burst(0.03, 3200, 0.3 * v)
-    tones([{ f: 2200 + Math.random() * 400, d: 0.03, type: 'square', v: 0.035 * v }])
+    burst(0.025, 7000, 0.55 * v)
+    tones([
+      { f: 1500 + Math.random() * 500, to: 1100, d: 0.05, type: 'triangle', v: 0.22 * v },
+      { f: 420, to: 300, d: 0.06, type: 'sine', v: 0.18 * v },
+    ])
   },
   coin: () => tones([{ f: 1976, d: 0.06, type: 'square', v: 0.05 }, { f: 2637, t: 0.05, d: 0.25, type: 'square', v: 0.05 }]),
 }
