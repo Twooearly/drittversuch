@@ -1015,6 +1015,12 @@ select {
 .heft-card .heft-title {
   -webkit-line-clamp: 2;
 }
+/* Durchgefallen: liegt nur lose drin, bis der nächste Versuch eingeklebt wird */
+.heft-failed {
+  box-shadow: none;
+  filter: grayscale(1);
+  opacity: 0.55;
+}
 .heft-versuch {
   font-size: 0.65rem;
   font-weight: 700;

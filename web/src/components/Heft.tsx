@@ -39,7 +39,7 @@ function Place({ slot, hidden }: { slot: Slot; hidden: boolean }) {
     </>
   )
   return t ? (
-    <a href={`#/los/${t.id}`} class={`ticket ticket-${t.kind} heft-card`}>
+    <a href={`#/los/${t.id}`} class={`ticket ticket-${t.kind} heft-card${slot.kind === 'failed' ? ' heft-failed' : ''}`}>
       {body}
     </a>
   ) : (
