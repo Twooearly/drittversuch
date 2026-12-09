@@ -113,7 +113,7 @@ export function Roulette({ ticket, onProgress, onWin }: Props) {
 
     if (calm) {
       apply(run.frames[run.frames.length - 1])
-      sfx.clack(1)
+      sfx.hit('landung', 1)
       timers.current.push(window.setTimeout(done, 300))
       return
     }
@@ -127,10 +127,11 @@ export function Roulette({ ticket, onProgress, onWin }: Props) {
       const i = Math.min(run.frames.length - 1, Math.floor(t * run.fps))
       const f = run.frames[i]
       apply(f)
-      rollSound(f.roll)
+      // Auf der Bahn surrt sie, über dem Kessel leiser; die Schwankung folgt ihrer Runde
+      rollSound(f.roll * (f.r > RING ? 1 : 0.5) * (0.88 + 0.12 * Math.cos(f.a)))
       for (; next < run.hits.length && run.hits[next].t <= t; next++) {
         const h = run.hits[next]
-        sfx.clack(h.kind === 'wand' ? 0.3 + h.v * 0.5 : 0.35 + h.v * 0.65)
+        sfx.hit(h.kind, h.v)
         if (h.v > 0.3) buzz(h.kind === 'landung' ? 14 : 8)
       }
       if (i >= run.frames.length - 1) done()

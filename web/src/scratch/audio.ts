@@ -6,8 +6,7 @@ let scratchGain: GainNode | null = null
 let scratchFilter: BiquadFilterNode | null = null
 let noise: AudioBuffer | null = null
 let rollGain: GainNode | null = null
-let rollFilter: BiquadFilterNode | null = null
-let rattle: OscillatorNode | null = null
+let rollFilters: BiquadFilterNode[] = []
 
 function enabled(): boolean {
   return getState().settings.sound
@@ -40,27 +39,22 @@ export function unlockAudio(): void {
     src.connect(scratchFilter).connect(scratchGain).connect(master)
     src.start()
 
-    // Rollende Kugel: dunkles Grollen, das im Takt der Umdrehung rattert (statt Zischen)
+    // Rollende Kugel auf der Holzbahn: gleichmäßiges, leicht tonales Surren aus zwei Resonanzen, tiefer je langsamer
     const roll = ctx.createBufferSource()
     roll.buffer = noise
     roll.loop = true
-    rollFilter = ctx.createBiquadFilter()
-    rollFilter.type = 'lowpass'
-    rollFilter.frequency.value = 500
-    rollFilter.Q.value = 4
-    const shake = ctx.createGain()
-    shake.gain.value = 0.55
-    rattle = ctx.createOscillator()
-    rattle.type = 'square'
-    rattle.frequency.value = 12
-    const depth = ctx.createGain()
-    depth.gain.value = 0.45
-    rattle.connect(depth).connect(shake.gain)
     rollGain = ctx.createGain()
     rollGain.gain.value = 0
-    roll.connect(rollFilter).connect(shake).connect(rollGain).connect(master)
+    rollFilters = [1, 2.3].map((k) => {
+      const f = ctx!.createBiquadFilter()
+      f.type = 'bandpass'
+      f.frequency.value = 400 * k
+      f.Q.value = 7
+      roll.connect(f).connect(rollGain!)
+      return f
+    })
+    rollGain.connect(master)
     roll.start()
-    rattle.start()
   }
   if (ctx.state === 'suspended') void ctx.resume()
 }
@@ -79,12 +73,11 @@ export function scratchSound(speed: number): void {
 
 /** Rollende Kugel, 0–1 (Tempo am Boden); 0 = still oder in der Luft */
 export function rollSound(speed: number): void {
-  if (!ctx || !rollGain || !rollFilter || !rattle) return
+  if (!ctx || !rollGain) return
   const now = ctx.currentTime
   const s = Math.min(1, speed)
-  rollGain.gain.setTargetAtTime(enabled() ? s * 0.5 : 0, now, s > 0 ? 0.03 : 0.02)
-  rollFilter.frequency.setTargetAtTime(260 + s * 900, now, 0.05)
-  rattle.frequency.setTargetAtTime(6 + s * 30, now, 0.05)
+  rollGain.gain.setTargetAtTime(enabled() ? s * s * 3 : 0, now, 0.04)
+  rollFilters.forEach((f, i) => f.frequency.setTargetAtTime((220 + s * 700) * (i ? 2.3 : 1), now, 0.08))
 }
 
 interface Tone {
@@ -94,6 +87,8 @@ interface Tone {
   type?: OscillatorType
   v?: number
   to?: number
+  /** Anschlag in s */
+  a?: number
 }
 
 function tones(list: Tone[]): void {
@@ -108,7 +103,7 @@ function tones(list: Tone[]): void {
     osc.frequency.setValueAtTime(n.f, start)
     if (n.to) osc.frequency.exponentialRampToValueAtTime(n.to, start + dur)
     g.gain.setValueAtTime(0, start)
-    g.gain.linearRampToValueAtTime(n.v ?? 0.22, start + 0.008)
+    g.gain.linearRampToValueAtTime(n.v ?? 0.22, start + (n.a ?? 0.008))
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur)
     osc.connect(g).connect(master)
     osc.start(start)
@@ -116,12 +111,12 @@ function tones(list: Tone[]): void {
   }
 }
 
-function burst(duration: number, freq: number, volume: number): void {
+function burst(duration: number, freq: number, volume: number, type: BiquadFilterType = 'lowpass'): void {
   if (!ctx || !master || !noise || !enabled()) return
   const src = ctx.createBufferSource()
   src.buffer = noise
   const f = ctx.createBiquadFilter()
-  f.type = 'lowpass'
+  f.type = type
   f.frequency.value = freq
   const g = ctx.createGain()
   const t0 = ctx.currentTime
@@ -131,6 +126,18 @@ function burst(duration: number, freq: number, volume: number): void {
   src.start(t0, Math.random())
   src.stop(t0 + duration + 0.02)
 }
+
+/** Eigenschwingungen [Hz, Abklingzeit s, Lautstärke]: Metall klingt hoch und kurz nach, Holz dumpf und trocken */
+const MATERIALS = {
+  /** Steg zwischen den Fächern, Metall */
+  steg: { click: 3000, modes: [[2350, 0.06, 0.14], [3870, 0.045, 0.09], [5600, 0.03, 0.05]] },
+  /** Raute am Hang, verchromt: heller, klingt länger */
+  raute: { click: 3500, modes: [[3100, 0.09, 0.15], [4930, 0.07, 0.1], [7400, 0.05, 0.05]] },
+  /** Holzwand der Bahn */
+  wand: { click: 1500, modes: [[720, 0.035, 0.2], [1850, 0.02, 0.08]] },
+  /** Aufkommen im Fach, Holzboden */
+  landung: { click: 1800, modes: [[980, 0.04, 0.2], [2400, 0.025, 0.07], [420, 0.05, 0.12]] },
+} satisfies Record<string, { click: number; modes: [number, number, number][] }>
 
 const C5 = 523.25, E5 = 659.25, G5 = 783.99, C6 = 1046.5, E6 = 1318.5, G6 = 1568
 
@@ -175,13 +182,13 @@ export const sfx = {
     burst(0.12, 900, 0.35)
     tones([{ f: 320, to: 960, d: 0.2, type: 'sine', v: 0.08 }])
   },
-  /** Kugel schlägt an einen Steg zwischen zwei Fächern; v 0–1 */
-  clack: (v: number) => {
-    burst(0.025, 7000, 0.55 * v)
-    tones([
-      { f: 1500 + Math.random() * 500, to: 1100, d: 0.05, type: 'triangle', v: 0.22 * v },
-      { f: 420, to: 300, d: 0.06, type: 'sine', v: 0.18 * v },
-    ])
+  /** Harte Kunststoffkugel trifft etwas im Kessel; v 0–1. Jedes Material klingt immer gleich, nur die Stärke ändert sich */
+  hit: (material: keyof typeof MATERIALS, v: number) => {
+    const m = MATERIALS[material]
+    const k = Math.pow(v, 0.7)
+    const j = 1 + (Math.random() - 0.5) * 0.03
+    burst(0.012, m.click, 0.5 * k, 'highpass')
+    tones(m.modes.map(([f, d, a]) => ({ f: f * j, d, v: a * k, type: 'sine' as const, a: 0.001 })))
   },
   coin: () => tones([{ f: 1976, d: 0.06, type: 'square', v: 0.05 }, { f: 2637, t: 0.05, d: 0.25, type: 'square', v: 0.05 }]),
 }

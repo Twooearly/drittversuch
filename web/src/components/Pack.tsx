@@ -252,7 +252,7 @@ export function Unwrap({ ticket, morphed, onOpen, onBack }: UnwrapProps) {
     if (f > st.amount && was <= st.amount + 0.12) {
       if (st.amount <= 0) setTearing(true)
       st.amount = Math.min(1, f)
-      scratchSound(Math.max(0.5, speed * 1.4))
+      scratchSound(speed * 1.4)
       if (Math.abs(e.clientY - st.flakeAt) > 14) {
         st.flakeAt = e.clientY
         fx.flakes(box.left + box.width * SEAM, e.clientY, 2, FLAKE_COLORS.gold)
