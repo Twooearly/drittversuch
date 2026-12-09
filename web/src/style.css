@@ -990,11 +990,11 @@ select {
 .heft-grid > li > * {
   flex: 1;
 }
-/* Alle Plätze im Format der Packung (3:2), damit das Raster ruhig bleibt */
+/* Alle Plätze hochkant wie Sammelsticker, damit der Modulname ganz Platz hat und das Raster ruhig bleibt */
 .heft-card,
 .heft-slot {
   display: flex;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 4 / 5;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -1013,7 +1013,7 @@ select {
   font-size: 1.25rem;
 }
 .heft-card .heft-title {
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 4;
 }
 /* Durchgefallen: liegt nur lose drin, bis der nächste Versuch eingeklebt wird */
 .heft-failed {
